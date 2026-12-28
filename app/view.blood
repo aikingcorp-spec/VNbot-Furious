@@ -1,7 +1,7 @@
 namespace bloodbot
 
 @derive(Copy)
-priv struct Theme { bg: ui.Color, ink: ui.Color, muted: ui.Color, line: ui.Color, side:ui.Color, raised: ui.Color, active: ui.Color, user: ui.Color, accent:ui.Color, row:f32=58.0, control:f32=40.0, radius:f32=20.0, body:f32=15.0, rail:f32=52.0, sidebar:f32=316.0 }
+priv struct Theme { surface:ui.Color, input_border:ui.Color, selected_bg:ui.Color, destructive:ui.Color, bg: ui.Color, ink: ui.Color, muted: ui.Color, line: ui.Color, side:ui.Color, raised: ui.Color, active: ui.Color, user: ui.Color, accent:ui.Color, row:f32=58.0, control:f32=40.0, radius:f32=20.0, body:f32=15.0, rail:f32=52.0, sidebar:f32=316.0 }
 priv fn gray(n: u8) -> ui.Color { ui.Color.srgb(n, n, n, 1.0) }
 priv const BOT_COLORS: [[u8;3];8] = [[103,118,61],[108,118,61],[162,146,123],[78,91,128],[163,111,111],[29,126,121],[178,48,42],[143,106,13]]
 priv fn bot_color(index:u64)->ui.Color {
@@ -9,8 +9,8 @@ priv fn bot_color(index:u64)->ui.Color {
     ui.Color.srgb(c[0],c[1],c[2],1.0)
 }
 priv fn theme(dark: bool) -> Theme {
-    if dark { Theme { bg: gray(22), ink: gray(247), muted: gray(163), side:gray(14), line: gray(44), raised: gray(31), active: ui.Color.srgb(35,37,26,1.0), user:bot_color(0), accent:ui.Color.srgb(147,164,96,1.0) } }
-    else { Theme { bg: gray(255), ink: gray(23), muted: gray(111), side:gray(245), line: gray(227), raised: gray(242), active: ui.Color.srgb(220,222,211,1.0), user:bot_color(0), accent:ui.Color.srgb(109,124,61,1.0) } }
+    if dark { Theme { surface:gray(32),input_border:gray(95),selected_bg:gray(73),destructive:ui.Color.srgb(255,100,99,1.0), bg: gray(22), ink: gray(247), muted: gray(163), side:gray(14), line: gray(44), raised: gray(31), active: ui.Color.srgb(35,37,26,1.0), user:bot_color(0), accent:ui.Color.srgb(147,164,96,1.0) } }
+    else { Theme { surface:gray(255),input_border:gray(148),selected_bg:gray(255),destructive:ui.Color.srgb(205,40,52,1.0), bg: gray(255), ink: gray(23), muted: gray(111), side:gray(245), line: gray(227), raised: gray(242), active: ui.Color.srgb(220,222,211,1.0), user:bot_color(0), accent:ui.Color.srgb(109,124,61,1.0) } }
 }
 
 

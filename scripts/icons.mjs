@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const [, , lucide, leaf] = process.argv
-const names = ['messages-square','calendar','table-2','panel-left-close','panel-left','search','plus','arrow-up','square','moon','sun','arrow-left','x']
+const names = ['messages-square','calendar','table-2','panel-left-close','panel-left','search','plus','arrow-up','square','moon','sun','arrow-left','x','chevron-left','chevron-right','chevron-down','check','settings','users','cpu','bookmark','shield-check','chart-column','blocks','monitor','file-text','clock','trash','pencil','ellipsis','languages','refresh-cw']
 const rows = [], ranges = []
 const line = (...p) => rows.push([0,...p])
 const arc = (...p) => rows.push([1,...p])
@@ -46,6 +46,7 @@ for (const name of names) {
   const start=rows.length
   for (const [type,a] of data.node) {
     if (type==='path') path(a.d)
+    else if (type==='line') line(+a.x1,+a.y1,+a.x2,+a.y2)
     else if (type==='circle') arc(+a.cx,+a.cy,+a.r,0,2*Math.PI)
     else if (type==='rect') {
       const x=+a.x,y=+a.y,r=+a.rx,w=a.width-2*r,h=a.height-2*r
