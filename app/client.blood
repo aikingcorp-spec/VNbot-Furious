@@ -176,7 +176,7 @@ priv fn update(mut s:State,e:Event)->bool {
     if action.starts_with("tool-saved:") {
         let _=s.questions.saving.remove(std.text.strip_prefix(action,"tool-saved:") ?? "")
     }
-    if action.starts_with("tool-") && (e.status==0 || e.status==200) && (!action.starts_with("tool-saved:") || e.status==200) {return question_action(mut s,action)}
+    if action.starts_with("tool-") && (!action.starts_with("tool-saved:") || e.status==200) {return question_action(mut s,action)}
     if !s.demo && bot_action(mut s,action) {return true}
     if conversation_action(mut s,action) {return true}
     if action=="collapse" {s.collapsed=!s.collapsed;return true}
