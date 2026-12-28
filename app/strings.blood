@@ -9,7 +9,7 @@ priv fn tr(s:State,key:str)->str {
         "invalid" => if s.en {"Use https:// or a local address."} else {"Dùng https:// hoặc địa chỉ trên máy của bạn."}
         "expired" => if s.en {"Your session expired. Sign in again."} else {"Phiên đã hết hạn. Bạn đăng nhập lại nhé."}
         "offline" => if s.en {"Can't connect. Check your network and server."} else {"Không kết nối được. Bạn kiểm tra mạng và máy chủ nhé."}
-        "down" => if s.en {"Server unavailable. Try again later."} else {"Máy chủ đang gặp sự cố. Bạn thử lại sau nhé."}
+        "down" => if s.en {"Server unavailable. Check that it is running."} else {"Máy chủ chưa trả lời. Bạn kiểm tra xem máy chủ đã bật chưa nhé."}
         "retry" => if s.en {"Request failed. Please try again."} else {"Chưa thực hiện được. Bạn thử lại nhé."}
         "unsure" => if s.en {"Delivery unconfirmed. Retry the same message."} else {"Chưa rõ tin đã gửi chưa. Bạn gửi lại nguyên tin nhé."}
         "unsupported" => if s.en {"No supported sign-in method. Choose another server."} else {"Không có cách đăng nhập phù hợp. Bạn chọn máy chủ khác nhé."}

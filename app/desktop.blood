@@ -82,7 +82,8 @@ priv fn cloud_pump(mut calls:Vec<CloudCall>,mut token:str,mut s:State) needs {st
         if state=="failed" {c.child.abort();status=0}
         else {
             let result=try c.child.wait()
-            if !(result is .Ok(.Code {code:0})) {status=0}
+            if result is .Ok(.Code {code:7}) {status=503}
+            else if !(result is .Ok(.Code {code:0})) {status=0}
         }
         if key.ends_with("/session") && status==200 {
             token=c.candidate.clone()

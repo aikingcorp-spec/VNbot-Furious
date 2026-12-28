@@ -44,7 +44,8 @@ priv fn access_action(mut s:State,action:str,prefix:str,e:Event)->bool {
     if action!="signin" && action!="email-code" {return false}
     let email=quote(s.email.trim())
     if !s.email.contains("@") {s.error=tr(s,"address");return true}
-    if action=="email-code" && s.access.otp {
+    if action=="email-code" {
+        if !s.access.otp || s.code {return false}
         s.signing=true
         s.password=""
         s.error=""

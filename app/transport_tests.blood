@@ -45,3 +45,12 @@ test "cloud sign in never submits the demo account and requires a requested code
     let _=update(mut s,Event {action:"0/session",value:"",status:200})
     assert s.signed
 }
+
+test "an unavailable server and a network interruption show different recovery advice" {
+    let s=State {signed:true,bot:"a",connected:true,draft:"sample"}
+    assert update(mut s,Event {action:"0/live",status:503,value:""})
+    assert !s.connected && s.retry_at>0 && !s.error.is_empty()
+    let first=s.error.clone()
+    assert update(mut s,Event {action:"0/snapshot",status:0,value:""})
+    assert s.error!=first && s.draft=="sample"
+}
