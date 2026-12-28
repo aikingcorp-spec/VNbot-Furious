@@ -135,7 +135,19 @@ priv fn run() -> u8 needs { ui.WindowHost, std.sys.Process, std.sys.Clock, std.s
         let x=340.0f32
         let prev=if w.scroll_range(x,260.0) is .Some(r) {r.most} else {0.0f32}
         let offset=w.scroll_of(ui.key("window").child("root").child("chat").child("history"))
-        if changed || s.busy {w.invalidate()}
+        let ms=s.now/1000000
+        if w.eph.pointer_x!=s.faces.x || w.eph.pointer_y!=s.faces.y || changed {
+            s.faces.active=ms
+            s.faces.x=w.eph.pointer_x
+            s.faces.y=w.eph.pointer_y
+        }
+        s.reduced=!(w.motion.pref is .Full)
+        track_faces(mut s,w)
+        let delay=face_delay(s,w)
+        if changed || (s.faces.next>0 && ms>=s.faces.next) || (delay>0 && s.faces.next==0) {
+            s.faces.next=if delay>0 {ms+delay} else {0}
+            w.invalidate()
+        }
         let kind=w.step_host_with(s,mut sh,draw)
         if changed && !s.bot.is_empty() && (s.scroll!=0 || offset+4.0>=prev) {
             let dy=if s.scroll==2 {

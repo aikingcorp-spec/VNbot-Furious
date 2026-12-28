@@ -105,6 +105,8 @@ priv fn open_chat(mut s:State,id:str,name:str) {
     if !s.bot.is_empty() {
         s.drafts.insert(draft_key(s),Draft {text:s.draft.clone(),nonce:s.nonce.clone(),request:s.sent_payload.clone()})
     }
+    s.panel=""
+    s.query=""
     s.generation+=1
     s.out.clear()
     s.bot=id.clone()
@@ -138,6 +140,29 @@ priv fn update(mut s:State,e:Event)->bool {
         s.bots=.Null
         s.space=""
         s.error=tr(s,"expired")
+        return true
+    }
+    if action=="collapse" {s.collapsed=!s.collapsed;return true}
+    if action=="settings" || action=="search" || action=="new" {
+        s.panel=if s.panel==action {""} else {action.clone()}
+        s.query=""
+        return true
+    }
+    if s.demo && (action=="calendar" || action=="collections" || action=="chat") {
+        s.page=action.clone()
+        s.panel=""
+        if action=="chat" {s.collapsed=false}
+        return true
+    }
+    if s.demo && action=="schedule" {if s.day==42 {s.day=28};return true}
+    if s.demo && action=="close" {s.day=42;return true}
+    if s.demo && action.starts_with("day:") {
+        for i in 0u64..42 {if action=="day:$i" {s.day=i;return true}}
+        return false
+    }
+    if s.demo && action=="create" {
+        if s.new_name.trim().is_empty() {return false}
+        rpc(mut s,"created","demo/create","\"name\":${quote(s.new_name.trim())}")
         return true
     }
     if action=="back" {open_chat(mut s,"","");return true}
@@ -176,7 +201,10 @@ priv fn update(mut s:State,e:Event)->bool {
         return true
     }
     let data=get(std.json.Value.parse(e.value) ?? .Null,"json")
-    if action=="list" {
+    if s.demo && action=="created" {
+        s.new_name=""
+        open_chat(mut s,field(data,"id"),field(data,"name"))
+    } else if action=="list" {
         let current=get(data,"current")
         s.space=field(current,"id")
         s.bots=get(current,"bots")

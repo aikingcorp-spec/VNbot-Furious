@@ -1,0 +1,13 @@
+namespace bloodbot
+
+priv fn measure(mut v:ui.View<Msg>,value:str,font:ui.Font)->f32 {
+    v.measure_text(value,font)
+}
+
+priv fn text(mut v:ui.View<Msg>,key:str,value:str,pt:f32,face:u8,ink:ui.Color) {
+    v.text(key,value,v.style(ui.Style {font:ui.Font.sized(pt,face),color:.Some(ink)}))
+}
+
+priv fn paragraph(mut v:ui.View<Msg>,body:str,width:f32,font:ui.Font,ink:ui.Color) {
+    v.text_box("content",body,.Fixed(width),.Hug,v.style(ui.Style {font,color:.Some(ink)}))
+}

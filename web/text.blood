@@ -1,0 +1,46 @@
+namespace bloodbot
+
+// The zero-import surface has no WindowHost. Declare measured lines so neither
+// OutlineText nor Canvas wraps the paragraph a second time.
+priv fn measure(mut v:ui.View<Msg>,value:str,font:ui.Font)->f32 {
+    let face=if font.face==2 {1u64} else {0u64}
+    let units=0.0f32
+    for cp:u32 in value.chars() {units+=advance(cp,face)}
+    units*font.size_pt/1000.0
+}
+
+priv fn line_box(mut v:ui.View<Msg>,key:str,value:str,width:f32,height:f32,font:ui.Font,ink:ui.Color) {
+    v.text_box(key,value,.Fixed(width),.Fixed(height),v.style(ui.Style {font,color:.Some(ink),skip_text_measure:true}))
+}
+
+priv fn text(mut v:ui.View<Msg>,key:str,value:str,pt:f32,face:u8,ink:ui.Color) {
+    let font=ui.Font.sized(pt,face)
+    let width=std.f32.ceil(measure(mut v,value,font))
+    line_box(mut v,key,value,width,std.f32.ceil(pt*1.35),font,ink)
+}
+
+priv fn paragraph(mut v:ui.View<Msg>,body:str,width:f32,font:ui.Font,ink:ui.Color) {
+    let start=0u64
+    let space=0u64
+    let used=0.0f32
+    let after_space=0.0f32
+    for (i,ch) in body.char_indices() {
+        let cp:u32=ch
+        if cp==10 {
+            line_box(mut v,"line-$start",body[start..i],width,font.line_height,font,ink)
+            start=i+1
+            used=0.0
+            continue
+        }
+        let step=advance(cp,0)*font.size_pt/1000.0
+        if cp==32 {space=i;after_space=used+step}
+        if used+step>width && i>start {
+            let end=if space>start {space} else {i}
+            line_box(mut v,"line-$start",body[start..end],width,font.line_height,font,ink)
+            used=if space>start {used-after_space} else {0.0}
+            start=if space>start {space+1} else {i}
+        }
+        used+=step
+    }
+    line_box(mut v,"line-$start",body[start..body.len()],width,font.line_height,font,ink)
+}

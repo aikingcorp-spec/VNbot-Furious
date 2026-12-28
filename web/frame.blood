@@ -23,13 +23,19 @@ pub fn close_surface(handle: u64) -> bool {
 
 @export("step_surface")
 pub fn step_surface(
-    handle: u64, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32, mut header: [u32],
+    handle: u64, now_ns: u64, kind: u32, mods: u32, a: i32, b: i32, reduced:bool, hidden:bool, mut header: [u32],
 ) -> u32 {
     let .Some(s) = std.hot.try_box_take<Browser>(handle) else { return 0u32 }
     defer { std.hot.box_put<Browser>(handle, move s) }
     if kind==2 {s.width=a.to_f32()/16.0;s.height=b.to_f32()/16.0}
     s.model.now=now_ns
-    if s.model.busy && !s.model.reduced {s.surface.win.invalidate()}
+    let ms=now_ns/1000000
+    if kind>=3 {s.model.faces.active=ms}
+    if kind==3 {s.model.faces.x=a.to_f32()/16.0;s.model.faces.y=b.to_f32()/16.0}
+    track_faces(mut s.model,s.surface.win)
+    if reduced!=s.model.reduced || (!hidden && !reduced && (kind==3 || ms>=s.model.faces.next)) {s.surface.win.invalidate()}
+    if reduced!=s.model.reduced {s.surface.win.prefer(if reduced {.Reduced} else {.Full})}
+    s.model.reduced=reduced
     let h = s.surface.step_with(mut s.model, now_ns, kind, mods, a, b, draw, on)
     if !s.model.pending.is_empty() {
         let next=std.mem.take(mut s.model.pending)
@@ -43,6 +49,13 @@ pub fn step_surface(
         let y=s.height*0.5
         s.surface.win.input_with(mut s.model,.Wheel {x,y,dy:1000000.0},draw,on)
         h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
+    }
+    let delay=face_delay(s.model,s.surface.win)
+    if !hidden && delay>0 {
+        s.model.faces.next=ms+delay
+        let due=(ms+delay)*1000000
+        if h.wakeup is .Idle {h.wakeup=.At {deadline_ns:due}}
+        else if h.wakeup is .At(at) {if at>due {h.wakeup=.At {deadline_ns:due}}}
     }
     ui.web.write_header(h, mut header)
 }
@@ -189,4 +202,11 @@ pub fn response(handle:u64,data:[u8])->bool {
         s.surface.win.invalidate()
     }
     changed
+}
+
+@export("read_surface_dark")
+pub fn read_surface_dark(handle:u64)->bool {
+    let .Some(s)=std.hot.try_box_take<Browser>(handle) else {return false}
+    defer {std.hot.box_put<Browser>(handle,move s)}
+    s.model.dark
 }

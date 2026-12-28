@@ -14,7 +14,10 @@ priv struct Msg { key: str, label: str = "" }
 
 priv fn click(key: str, label: str) -> Msg { Msg { key: key.clone(), label: label.clone() } }
 priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    s.faces.active=s.now/1000000
     match m.key {
+        "query" => s.query=m.label.clone()
+        "new-name" => s.new_name=m.label.clone()
         "draft" => s.draft=m.label.clone()
         "server-input" => s.server_input=m.label.clone()
         "email" => s.email=m.label.clone()
@@ -26,6 +29,9 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 
 priv struct Draft { text:str="", nonce:str="", request:str="" }
 priv struct State {
+    faces:Faces=Faces {}
+    day:u64=42
+    page:str="chat", panel:str="", collapsed:bool=false, query:str="", new_name:str=""
     demo:bool=false, reduced:bool=false, en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
     origin:str="", server_input:str="", email:str="", password:str="", code:bool=false, access:Access=Access {}
     generation:u64=0, now:u64=0, retry_at:u64=0, serial:u64=0
