@@ -27,3 +27,11 @@ Cần Debian 13 hoặc tương đương, `clang-19`, [Blood 0.0.25](https://gith
 ## Giấy phép
 
 [Apache 2.0](LICENSE). Phần khởi đầu lấy từ Rakazo, xem [NOTICE](NOTICE).
+
+## Dùng trên trình duyệt
+
+Chạy `bash scripts/build-web.sh`, rồi phục vụ nội dung `dist-web/` ở cùng địa chỉ với máy chủ VNBot, chẳng hạn dưới `/furious/`. Giữ nguyên các đường dẫn `/api/` và `/rpc/` ở gốc. Tắt bộ đệm của proxy cho luồng sự kiện. Đăng nhập bằng tài khoản trên máy chủ đó. Chỉ thêm `?demo` khi muốn thử bằng dữ liệu mẫu.
+
+## Kiểm tra với máy chủ thật
+
+Trong máy thử nghiệm Linux cô lập, đặt bản sao VNBot Furious trong thư mục con của mã nguồn VNBot đã cài các gói phụ thuộc. Dựng bản web rồi chép `dist-web/surface.wasm` vào thư mục gốc của VNBot Furious. Từ đó chạy `bash scripts/box-real.sh`. Cần Chromium, Blood và trình hỗ trợ PostgreSQL tạm thời `/data/pgt` của máy thử nghiệm. Kịch bản `scripts/real.mjs` dùng máy chủ VNBot với mô hình theo kịch bản, tạo tài khoản tạm và phục vụ giao diện tại `/furious/`. Các dòng `SHOT` chứa ảnh PNG dạng base64. Không dùng cơ sở dữ liệu đang hoạt động.

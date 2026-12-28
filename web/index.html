@@ -2,7 +2,7 @@
 <html lang="vi">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
 <link rel="icon" href="data:,">
 <title>VNBot Furious</title>
 <link rel="stylesheet" href="./ui/fonts/font.css">
@@ -10,6 +10,8 @@
 body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;font:13px "Be Vietnam Pro",sans-serif}
 #surface{outline:none;flex:1;min-height:0;overflow:hidden;touch-action:none}
 canvas{outline:none}
+.portrait{position:absolute;pointer-events:none;border-radius:50%;object-fit:cover}
+dialog{border:none;border-radius:18px;max-width:90vw}dialog img{display:block;max-width:85vw;max-height:74vh}dialog button{border:none;border-radius:16px;margin:8px;padding:12px;cursor:pointer}dialog::backdrop{background:#0009}
 #surface #access:not(.pointer-focus) :is(button,input):focus-visible{outline:2px solid #6d7c3d;outline-offset:-2px}
 body.dark #surface #access:not(.pointer-focus) :is(button,input):focus-visible{outline-color:#93a460}
 #surface input{font:15px "Be Vietnam Pro",sans-serif;color:#161616;caret-color:#6d7c3d} body.dark #surface input{color:white} body.dark input::placeholder{color:#aaa}

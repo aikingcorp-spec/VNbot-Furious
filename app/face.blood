@@ -173,9 +173,14 @@ priv fn portrait(mut c:ui.canvas.Ctx,kind:u64,p:Pose) {
 }
 
 priv fn face(mut v:ui.View<Msg>,index:u64,selected:bool,s:State) {
+    let photo=get(s.bots.at(index) ?? .Null,"photo").as_u64() ?? 0
+    if s.browser && photo>0 {
+        v.surface("photo",photo.to_u32(),.Fixed(36.0),.Fixed(36.0))
+        return
+    }
     let i=v.decl.canvases.len()
     let r=if i<s.faces.boxes.len() {s.faces.boxes[i]} else {ui.Rect.zero()}
-    let kind=index%8
+    let kind=(get(s.bots.at(index) ?? .Null,"mascot").as_u64() ?? index)%8
     let pose=expression(s,kind,selected,r)
     v.canvas_static("face",ui.Size {w:36.0,h:36.0},|mut c| {portrait(mut c,kind,pose)})
 }

@@ -1,0 +1,70 @@
+namespace bloodbot
+
+priv fn browser_command(mut s:State,command:str,value:str) {
+    s.out.push(Request {key:"${s.generation}/$command",path:"local:$command",body:quote(value),space:s.space.clone()})
+}
+
+priv fn conversation_action(mut s:State,key:str)->bool {
+    if s.bot.is_empty() {return false}
+    if key=="latest" {s.scroll=3;return true}
+    if key=="detach" {s.attachment="";s.filename="";s.nonce="";return true}
+    if key=="attach" && s.browser {browser_command(mut s,"pick","");return true}
+    if key=="cancel-reply" {s.reply="";s.nonce="";return true}
+    if key=="retry-run" && !s.failed.is_empty() {
+        rpc(mut s,"changed","threads/retry","${target(s)},\"runId\":${quote(s.failed)}")
+        return true
+    }
+    if key.starts_with("file:") {
+        let id=std.text.strip_prefix(key,"file:") ?? ""
+        rpc(mut s,"file","artifacts/get","${target(s)},\"artifactId\":${quote(id)}")
+        return true
+    }
+    if key.starts_with("copy:") {
+        browser_command(mut s,"copy",std.text.strip_prefix(key,"copy:") ?? "")
+        return true
+    }
+    if key.starts_with("link:") {
+        browser_command(mut s,"link",std.text.strip_prefix(key,"link:") ?? "")
+        return true
+    }
+    if key.starts_with("choice:") {
+        rpc(mut s,"changed","threads/answer",std.text.strip_prefix(key,"choice:") ?? "")
+        return true
+    }
+    if key.starts_with("options:") {
+        let id=std.text.strip_prefix(key,"options:") ?? ""
+        s.selected=if s.selected==id {""} else {id.clone()}
+        return true
+    }
+    if s.selected.is_empty() {return false}
+    if key=="respond" {s.reply=s.selected.clone();s.nonce=""}
+    else if key=="like" {
+        s.serial+=1
+        rpc(mut s,"changed","threads/react","${target(s)},\"messageId\":${quote(s.selected)},\"reaction\":\"👍\",\"clientNonce\":\"react-${s.now}-${s.serial}\"")
+    } else {return false}
+    s.selected=""
+    true
+}
+
+priv fn question(mut v:ui.View<Msg>,s:State,t:Theme,row:std.json.Value,block:std.json.Value,max:f32) {
+    let run=field(row,"runId")
+    let id=field(row,"id")
+    let effect=field(block,"approvalEffectId")
+    let actions=get(block,"actions")
+    bubble(mut v,t,"ask",field(block,"text"),false,max)
+    bubble(mut v,t,"detail",field(block,"detail"),false,max)
+    if !s.waiting.contains(run) || field(block,"status")=="answered" || (get(block,"expired").as_bool() ?? false) {return}
+    if field(block,"input")=="secret" {note(mut v,"secure",tr(s,"secure"),t.muted);return}
+    let args="${target(s)},\"messageId\":${quote(id)},\"runId\":${quote(run)}"
+    if !effect.is_empty() {args.push(",\"approvalEffectId\":${quote(effect)}")}
+    for i in 0..actions.len() {
+        let action=actions.at(i) ?? .Null
+        let value=field(action,"id")
+        let label=if !effect.is_empty() && (value=="allow" || value=="always" || value=="deny") {tr(s,value)} else {field(action,"label")}
+        button(mut v,t,"choice:$args,\"answer\":${quote(value)}",label,false)
+    }
+    if actions.len()==0 && effect.is_empty() {
+        v.field("answer",tr(s,"answer"),s.answer,spec(mut v,t),|move x:str| {Msg {key:"answer-text",label:move x}})
+        if !s.answer.trim().is_empty() {button(mut v,t,"choice:$args,\"answer\":${quote(s.answer)}",tr(s,"answer"),true)}
+    }
+}

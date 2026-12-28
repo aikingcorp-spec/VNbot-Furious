@@ -929,7 +929,7 @@ export async function start(opts = {}) {
   const request = params.has('demo')
     ? demo((key,json)=>reply(key,{json},200),params.get('bench')==='200'?200:2)
     : transport(reply)
-  if (!params.has('demo')) reply('start',{origin:location.origin},200)
+  if (!params.has('demo')) reply('start',{origin:location.origin,en:navigator.language.startsWith('en')},200)
 
   function clearSchedule() {
     if (raf) { cancelAnimationFrame(raf); raf = 0 }
@@ -1004,6 +1004,7 @@ export async function start(opts = {}) {
       lastFrame = frame
       frame.pointerFocus = lastInputWasPointer
       paint(frame)
+      request.paint?.(frame.surfaces)
       sync(frame, type === ev.down)
       document.body.classList.toggle("dark",frame.dark)
       if (!serial) {
