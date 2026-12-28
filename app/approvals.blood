@@ -1,0 +1,79 @@
+namespace bloodbot
+
+priv fn approval_action(mut s:State,key:str)->bool {
+    let data=s.prefs.data
+    let target=get(data,"target")
+    if target.is_null() || field(target,"spaceId")!=s.space {return false}
+    let args="\"scope\":${quote(field(target,"scope"))},\"expectedTarget\":${target.encode()}"
+    let path=""
+    for mode in ["ask","auto","never"] {
+        for name in ["mode","awayMode"] {
+            if key=="pref-$name-$mode" {
+                path="autoReview/set"
+                args.push(",\"$name\":${quote(mode)}")
+            }
+        }
+    }
+    let rules=get(data,"rules")
+    for i in 0..rules.len() {
+        let rule=rules.at(i) ?? .Null
+        if key=="pref-remove-$i" {
+            path="approvalRules/remove"
+            args.push(",\"id\":${quote(field(rule,"id"))}")
+        }
+        for effect in ["require_approval","deny","always_allow"] {
+            if key=="pref-effect-$i-$effect" && field(rule,"matchKind")!="category" {
+                path="approvalRules/set"
+                args.push(",\"matchValue\":${quote(field(rule,"matchValue"))},\"matchKind\":${quote(field(rule,"matchKind"))},\"effect\":${quote(effect)}")
+            }
+        }
+    }
+    if key=="pref-add-rule" {
+        let site=s.prefs.site.trim()
+        if site.is_empty() {s.prefs.error=tr(s,"pref-site");return true}
+        path="approvalRules/set"
+        args.push(",\"matchValue\":${quote(site)},\"matchKind\":\"site\",\"effect\":\"require_approval\"")
+    }
+    if path.is_empty() {return false}
+    s.serial+=1
+    s.prefs.error=""
+    s.prefs.request="pref-write-${s.serial}"
+    rpc(mut s,s.prefs.request,path,args)
+    true
+}
+
+priv fn approval_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let data=s.prefs.data
+    let editable=field(get(data,"target"),"spaceId")==s.space && !s.space.is_empty()
+    for name in ["mode","awayMode"] {
+        let current=field(data,name)
+        if current.is_empty() {continue}
+        let block=card(mut v,t,name)
+        copy_line(mut v,"title",tr(s,if name=="mode" {"main-mode"} else {"away"}),t.ink,15.0,2)
+        if editable {
+            let tabs=segments(mut v,t,"modes")
+            for mode in ["ask","auto","never"] {segment(mut v,t,"pref-$name-$mode",tr(s,mode),mode==current)}
+            v.end(move tabs)
+        } else {copy_line(mut v,"current",tr(s,current),t.muted)}
+        v.end(move block)
+    }
+    section(mut v,t,"rules",tr(s,"pref-custom"))
+    let rules=get(data,"rules")
+    for i in 0..rules.len() {
+        let rule=rules.at(i) ?? .Null
+        let block=card(mut v,t,"rule-$i")
+        let row=list_row(mut v,t,"details","",field(rule,"matchValue"),tr(s,field(rule,"effect")))
+        if editable {icon_button(mut v,t,"pref-remove-$i",tr(s,"cal-yes"),"trash")}
+        v.end(move row)
+        if editable && field(rule,"matchKind")!="category" {
+            for effect in ["require_approval","deny","always_allow"] {
+                if field(rule,"effect")!=effect {action_button(mut v,t,"pref-effect-$i-$effect",tr(s,effect),.Secondary)}
+            }
+        }
+        v.end(move block)
+    }
+    if editable {
+        labeled_field(mut v,t,"pref-site",tr(s,"pref-site"),s.prefs.site)
+        action_button(mut v,t,"pref-add-rule",tr(s,"pref-add-rule"),.Primary,"plus")
+    }
+}

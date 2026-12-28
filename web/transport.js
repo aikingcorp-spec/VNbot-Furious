@@ -69,8 +69,20 @@ export function transport(reply) {
       if (!closed && epoch === generation) reply(key,data,status)
     }
     try {
+      if (path==="local:settings") {
+        const url=new URL("/",location.origin)
+        if (input==="models") url.searchParams.set("settings","models")
+        else url.searchParams.set("integrations","")
+        if (space) url.searchParams.set("space",space)
+        const tab=window.open("about:blank","_blank")
+        if (!tab) return emit({},400)
+        tab.opener=null
+        tab.location.replace(url.href)
+        return
+      }
       if (path==="local:appearance") return localStorage.setItem("vnbot-furious.appearance",JSON.stringify(input))
       if (path==='local:pick') return pickFile(file=>upload(file,generation))
+      if (path==="local:invite-copy") { await navigator.clipboard.writeText(input); return emit({}) }
       if (path==='local:copy') return await navigator.clipboard.writeText(input)
       if (path==='local:link') {
         if (/^https?:\/\//i.test(input)) window.open(input,'_blank','noopener,noreferrer')
@@ -115,6 +127,15 @@ export function transport(reply) {
             row.stamp=stamp(at)
           previous = at
         }
+      }
+      if (path==="/rpc/connections/list" && data.json.length) {
+        const catalog=await fetch("/rpc/connections/catalog",{method:"POST",headers,credentials:"same-origin",mode:"same-origin",redirect:"error",signal:controller.signal,body:JSON.stringify({json:{}})})
+        if (!catalog.ok) return emit({},catalog.status)
+        const items=(await catalog.json()).json
+        if (closed || epoch!==generation) return
+        const logos=new Map(items.map(item=>[item.connectorId,item.logo]))
+        for (const app of data.json) app.logo=logos.get(app.connectorId)
+        photos.logos(data.json)
       }
       if (path==='/rpc/spaces/list') {
         const current = data.json.current

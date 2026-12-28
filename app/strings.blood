@@ -14,9 +14,17 @@ priv fn tr(s:State,key:str)->str {
         "typing" => if s.en {"Replying…"} else {"Đang trả lời…"}
         "pin" => if s.en {"Pin"} else {"Ghim"}
         "unpin" => if s.en {"Unpin"} else {"Bỏ ghim"}
+        "pref-custom" => if s.en {"Rules"} else {"Quy tắc"}
+        "pref-site" => if s.en {"Enter a website domain"} else {"Nhập tên miền trang web"}
+        "pref-add-rule" => if s.en {"Ask before visiting"} else {"Hỏi trước khi truy cập"}
         "pref-storage" => if s.en {"Allow browser storage to keep these settings."} else {"Hãy cho phép trình duyệt lưu dữ liệu để giữ cài đặt này."}
         "pref-general" => if s.en {"General"} else {"Chung"}
         "pref-account" => if s.en {"Account"} else {"Tài khoản"}
+        "pref-space-info" => if s.en {"Each Space has its own bots, chats and memory."} else {"Mỗi không gian có bot, cuộc trò chuyện và bộ nhớ riêng."}
+        "pref-invite" => if s.en {"Create invite link"} else {"Tạo liên kết mời"}
+        "pref-copy" => if s.en {"Copy invite link"} else {"Sao chép liên kết mời"}
+        "pref-copied" => if s.en {"Copied"} else {"Đã sao chép"}
+        "pref-copy-error" => if s.en {"Allow clipboard access and try again."} else {"Bạn cho phép sao chép vào bộ nhớ tạm rồi thử lại nhé."}
         "pref-space" => if s.en {"Space"} else {"Không gian"}
         "pref-language" => if s.en {"Language"} else {"Ngôn ngữ"}
         "pref-dark" => if s.en {"Dark mode"} else {"Màu tối"}
@@ -42,9 +50,27 @@ priv fn tr(s:State,key:str)->str {
         "computer-stopped" => if s.en {"Off"} else {"Đã tắt"}
         "computer-error" => if s.en {"Check the computer"} else {"Cần kiểm tra máy"}
         "pref-pages" => if s.en {"Pages"} else {"Trang"}
+        "pref-shared" => if s.en {"Shared memory"} else {"Trí nhớ dùng chung"}
+        "pref-shared-detail" => if s.en {"All bots read and update this memory."} else {"Mọi bot đều đọc bộ nhớ này và luôn cập nhật nó."}
+        "pref-content" => if s.en {"Content"} else {"Nội dung"}
+        "pref-memory-remove" => if s.en {"Delete this document?"} else {"Xoá tài liệu này?"}
         "pref-memory" => if s.en {"Memory"} else {"Bộ nhớ"}
-        "pref-models" => if s.en {"Available models"} else {"Mô hình có thể dùng"}
+        "pref-main-model" => if s.en {"Main model"} else {"Mô hình chính"}
+        "pref-model-detail" => if s.en {"The AI model your bot uses."} else {"Mô hình AI bot sử dụng."}
+        "pref-model-pick" => if s.en {"Choose a model"} else {"Chọn mô hình"}
+        "pref-model-connect" => if s.en {"Connect on the web"} else {"Kết nối trên web"}
+        "pref-models" => if s.en {"Models"} else {"Mô hình"}
+        "pref-all-bots" => if s.en {"All bots"} else {"Tất cả bot"}
+        "pref-all-models" => if s.en {"All models"} else {"Tất cả mô hình"}
+        "pref-period" => if s.en {"Period"} else {"Khoảng thời gian"}
+        "7d" => if s.en {"7 days"} else {"7 ngày"}
+        "30d" => if s.en {"30 days"} else {"30 ngày"}
+        "all" => if s.en {"All"} else {"Tất cả"}
         "pref-usage" => if s.en {"Usage"} else {"Mức sử dụng"}
+        "pref-connect" => if s.en {"Connect app"} else {"Kết nối ứng dụng"}
+        "pref-reconnect" => if s.en {"Reconnect"} else {"Kết nối lại"}
+        "pref-refresh" => if s.en {"Refresh"} else {"Tải lại"}
+        "pref-browser" => if s.en {"Allow pop-ups and try again."} else {"Bạn cho phép mở cửa sổ mới rồi thử lại nhé."}
         "pref-apps" => if s.en {"Connected apps"} else {"Ứng dụng đã kết nối"}
         "pref-rules" => if s.en {"Approvals"} else {"Phê duyệt"}
         "runs" => if s.en {"Runs"} else {"Số lần chạy"}
@@ -81,7 +107,15 @@ priv fn tr(s:State,key:str)->str {
         "run-failed" => if s.en {"Failed"} else {"Không thành công"}
         "run-cancelled" => if s.en {"Cancelled"} else {"Đã huỷ"}
         "event-title" => if s.en {"Event title"} else {"Tên sự kiện"}
-        "event-time" => if s.en {"Vietnam time · YYYY-MM-DD HH:MM"} else {"Giờ Việt Nam · Năm-tháng-ngày giờ:phút"}
+        "event-time" => if s.en {"Enter a valid date and time."} else {"Bạn kiểm tra lại ngày và giờ nhé."}
+        "event-date" => if s.en {"Date (DD/MM/YYYY)"} else {"Ngày (ngày/tháng/năm)"}
+        "event-clock" => if s.en {"Time (HH:MM)"} else {"Giờ (giờ:phút)"}
+        "event-notes" => if s.en {"Notes"} else {"Ghi chú"}
+        "event-all" => if s.en {"All day"} else {"Cả ngày"}
+        "cal-disabled" => if s.en {"Check that Calendar is enabled in Labs on the web, then try again."} else {"Bạn kiểm tra xem đã bật Lịch trong mục Thử nghiệm trên web chưa, rồi thử lại nhé."}
+        "cal-prev" => if s.en {"Previous month"} else {"Tháng trước"}
+        "cal-next" => if s.en {"Next month"} else {"Tháng sau"}
+        "cal-short" => if s.en {"New"} else {"Mới"}
         "cal-save" => if s.en {"Save"} else {"Lưu"}
         "cal-delete" => if s.en {"Delete event?"} else {"Xoá sự kiện?"}
         "cal-yes" => if s.en {"Delete"} else {"Xoá"}
@@ -179,4 +213,15 @@ priv fn tr(s:State,key:str)->str {
 priv fn weekday(s:State,i:u64)->str {
     if s.en {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i].clone()}
     else if i==6 {"CN"} else {"Thứ ${i+2}"}
+}
+
+priv fn calendar_label(s:State,ns:i64,month_only:bool)->str {
+    let stamp=civil(ns)
+    let month=std.num.parse_u64(stamp[5..7]) ?? 1
+    let day=std.num.parse_u64(stamp[8..10]) ?? 1
+    let year=stamp[0..4]
+    if s.en {
+        let name=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][month-1]
+        if month_only {"$name $year"} else {"$name $day"}
+    } else if month_only {"tháng $month năm $year"} else {"$day thg $month"}
 }

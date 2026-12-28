@@ -20,12 +20,17 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         return move c
     }
     match m.key {
+        "pref-memory-content" => s.prefs.editor.content=m.label.clone()
+        "pref-site" => s.prefs.site=m.label.clone()
+        "pref-search" => s.prefs.filter=m.label.clone()
         "lib-query" => s.library.query=m.label.clone()
         "lib-title" => s.library.title=m.label.clone()
         "job-name" => s.jobs.name=m.label.clone()
         "job-prompt" => s.jobs.prompt=m.label.clone()
         "job-clock" => s.jobs.clock=m.label.clone()
         "event-title" => s.agenda.title=m.label.clone()
+        "event-date" => s.agenda.date=m.label.clone()
+        "event-notes" => s.agenda.notes=m.label.clone()
         "event-time" => s.agenda.time=m.label.clone()
         "answer-text" => s.answer=m.label.clone()
         "query" => s.query=m.label.clone()

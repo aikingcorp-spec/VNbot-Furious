@@ -4,7 +4,6 @@ priv fn pref_path(key:str)->str {
     match key {
         "pref-pages" => "pages/list"
         "pref-memory" => "memory/list"
-        "pref-usage" => "usage/summary"
         "pref-apps" => "connections/list"
         "pref-models" => "models/list"
         "pref-rules" => "approvalRules/effective"
@@ -31,34 +30,36 @@ priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
         for i in 0..pages.len() {button(mut v,t,"pref-open-$i",field(pages.at(i) ?? .Null,"title"),false)}
         return
     }
-    if section=="pref-usage" {
-        pair(mut v,t,"runs",tr(s,"runs"),get(data,"runs").encode(),false)
-        if !get(data,"modelCalls").is_null() {pair(mut v,t,"calls",tr(s,"calls"),get(data,"modelCalls").encode(),false)}
-        return
-    }
-    if section=="pref-rules" {
-        pair(mut v,t,"mode",tr(s,"main-mode"),tr(s,field(data,"mode")),false)
-        if !field(data,"awayMode").is_empty() {pair(mut v,t,"away",tr(s,"away"),tr(s,field(data,"awayMode")),false)}
-        let rules=get(data,"rules")
-        for i in 0..rules.len() {
-            let rule=rules.at(i) ?? .Null
-            text(mut v,"effect-$i",tr(s,field(rule,"effect")),14.0,1,t.ink)
-            v.text_box("rule-$i",field(rule,"matchValue"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(13.0,0),color:.Some(t.muted)}))
+    if section=="pref-usage" {usage_view(mut v,s,t);return}
+    if section=="pref-rules" {approval_view(mut v,s,t);return}
+    if section=="pref-models" {model_view(mut v,s,t);return}
+    if section=="pref-memory" {memory_view(mut v,s,t);return}
+    if section=="pref-apps" {
+        let actions=v.open_row("apps",ui.Box {align:.Center,gap:8.0})
+        if s.browser {action_button(mut v,t,"pref-connect",tr(s,"pref-connect"),.Secondary,"plus")}
+        v.space()
+        icon_button(mut v,t,"pref-apps",tr(s,"pref-refresh"),"refresh-cw")
+        v.end(move actions)
+        if data.len()==0 {copy_line(mut v,"none",tr(s,"none"),t.muted);return}
+        let box=card(mut v,t,"connections")
+        for i in 0..data.len() {
+            if i>0 {card_divider(mut v,t,"line-$i")}
+            let app=data.at(i) ?? .Null
+            let state=field(app,"status")
+            let row=v.open_row("app-$i",ui.Box {align:.Center,gap:10.0,pad:ui.Insets.xy(0.0,6.0)})
+            let logo=get(app,"logoSlot").as_u64() ?? 0
+            if logo>0 {v.surface("logo",logo.to_u32(),.Fixed(26.0),.Fixed(26.0))}
+            else {icon(mut v,"blocks",t.muted,18.0)}
+            let info=v.open_col("info",ui.Box {gap:4.0})
+            copy_line(mut v,"title",field(app,"displayName"),t.ink,14.0,1)
+            copy_line(mut v,"state",tr(s,"app-$state"),t.muted,12.0)
+            v.end(move info)
+            let manageable=get(app,"manageable").as_bool() ?? !(get(app,"organization").as_bool() ?? false)
+            if s.browser && state!="connected" && manageable {
+                action_button(mut v,t,"pref-reconnect-$i",tr(s,"pref-reconnect"),.Quiet)
+            }
+            v.end(move row)
         }
-        return
+        v.end(move box)
     }
-    let found=false
-    for i in 0..data.len() {
-        let row=data.at(i) ?? .Null
-        if section=="pref-apps" {
-            pair(mut v,t,"app-$i",field(row,"displayName"),tr(s,"app-${field(row,"status")}"),false)
-        } else if section=="pref-memory" {
-            v.text_box("memory-$i",field(row,"content"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
-        } else {
-            if get(row,"credentialIds").len()==0 && !(get(row,"managed").as_bool() ?? false) {continue}
-            text(mut v,"model-$i",field(row,"label"),14.0,1,t.ink)
-        }
-        found=true
-    }
-    if !found {text(mut v,"empty",tr(s,"none"),14.0,1,t.muted)}
 }
