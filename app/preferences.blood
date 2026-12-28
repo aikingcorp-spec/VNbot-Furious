@@ -1,7 +1,7 @@
 namespace bloodbot
 
 priv struct Preferences {
-    filter:str="", section:str="", data:std.json.Value=.Null
+    site:str="", filter:str="", section:str="", data:std.json.Value=.Null
     spaces:std.json.Value=.Null, people:std.json.Value=.Null, name:str="", request:str="", error:str=""
 }
 
@@ -16,7 +16,6 @@ priv fn reset_pages(mut s:State) {
 }
 
 priv fn preference_action(mut s:State,key:str,e:Event)->bool {
-    if key=="pref-search" {s.prefs.filter=e.value.clone();return true}
     if key=="settings" || key=="pref-general" || key=="pref-space" {
         if key=="settings" {s.prefs.filter=""}
         s.page="settings"
@@ -49,6 +48,7 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         rpc(mut s,s.prefs.request,"computer/status",target(s))
         return true
     }
+    if s.prefs.section=="pref-rules" && s.prefs.request.is_empty() && approval_action(mut s,key) {return true}
     let path=pref_path(key)
     if !path.is_empty() {
         s.prefs.section=key.clone()
@@ -62,6 +62,13 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     if key==s.prefs.request {
         s.prefs.request=""
         if e.status!=200 {s.prefs.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
+        if key.starts_with("pref-write-") {
+            s.prefs.site=""
+            s.serial+=1
+            s.prefs.request="pref-read-${s.serial}"
+            rpc(mut s,s.prefs.request,pref_path(s.prefs.section),"")
+            return true
+        }
         if !key.starts_with("pref-people-") {s.prefs.data=get(std.json.Value.parse(e.value) ?? .Null,"json");return true}
         s.prefs.people=get(get(std.json.Value.parse(e.value) ?? .Null,"json"),"members")
         return true

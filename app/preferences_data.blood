@@ -36,17 +36,7 @@ priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
         if !get(data,"modelCalls").is_null() {pair(mut v,t,"calls",tr(s,"calls"),get(data,"modelCalls").encode(),false)}
         return
     }
-    if section=="pref-rules" {
-        pair(mut v,t,"mode",tr(s,"main-mode"),tr(s,field(data,"mode")),false)
-        if !field(data,"awayMode").is_empty() {pair(mut v,t,"away",tr(s,"away"),tr(s,field(data,"awayMode")),false)}
-        let rules=get(data,"rules")
-        for i in 0..rules.len() {
-            let rule=rules.at(i) ?? .Null
-            text(mut v,"effect-$i",tr(s,field(rule,"effect")),14.0,1,t.ink)
-            v.text_box("rule-$i",field(rule,"matchValue"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(13.0,0),color:.Some(t.muted)}))
-        }
-        return
-    }
+    if section=="pref-rules" {approval_view(mut v,s,t);return}
     let found=false
     for i in 0..data.len() {
         let row=data.at(i) ?? .Null

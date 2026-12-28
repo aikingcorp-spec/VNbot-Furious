@@ -6,6 +6,9 @@ priv fn failure(s:State,status:u64)->str {
 
 priv fn tr(s:State,key:str)->str {
     match key {
+        "pref-custom" => if s.en {"Rules"} else {"Quy tắc"}
+        "pref-site" => if s.en {"Enter a website domain"} else {"Nhập tên miền trang web"}
+        "pref-add-rule" => if s.en {"Ask before visiting"} else {"Hỏi trước khi truy cập"}
         "pref-storage" => if s.en {"Allow browser storage to keep these settings."} else {"Hãy cho phép trình duyệt lưu dữ liệu để giữ cài đặt này."}
         "pref-general" => if s.en {"General"} else {"Chung"}
         "pref-account" => if s.en {"Account"} else {"Tài khoản"}
