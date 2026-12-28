@@ -57,7 +57,9 @@ try {
  await click('Đăng nhập')
  await page.getByRole('button',{name:/Helper/}).first().waitFor()
  await shot('roster')
- if(process.env.CHECK_PAGES==="1") await checkPages({page,click,type,shot,post})
+ if(process.env.CHECK_PAGES==="1") {
+   await checkPages({page,click,type,shot,post})
+ } else {
  await click(/Helper/)
  const send=async text=>{
    await type(0,text)
@@ -70,19 +72,21 @@ try {
  await shot('chat')
  await click('Cài đặt')
  await click('Màu tối')
- await click('Cài đặt')
+ await click('Đóng')
  await shot('chat-dark')
  await page.setViewportSize({width:390,height:844})
  await page.waitForTimeout(300)
  await shot('mobile-dark')
  await page.setViewportSize({width:1200,height:760})
+ await page.waitForTimeout(300)
  await click('Cài đặt')
  await click('Màu sáng')
- await click('Cài đặt')
+ await click('Đóng')
  await page.setViewportSize({width:390,height:844})
  await page.waitForTimeout(300)
  await shot('mobile')
  await page.setViewportSize({width:1200,height:760})
+ await page.waitForTimeout(300)
  await send('work for 30 seconds')
  await page.waitForTimeout(900)
  const stopped=page.waitForResponse(r=>r.url().endsWith('/rpc/threads/stop'))
@@ -122,6 +126,7 @@ try {
  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
  await resume
  console.log('RESUMED')
+ }
  await page.waitForTimeout(1500)
  await click('Cài đặt')
  await click('Đăng xuất')

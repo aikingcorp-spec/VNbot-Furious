@@ -26,6 +26,22 @@ export async function checkPages({page,click,type,shot,post}) {
   ]) {
     await request(label,path)
     await shot(path.split('/')[0])
+    if(path==='memory/list'){
+      await click('Chỉnh sửa')
+      await page.locator('input').nth(1).click()
+      await page.keyboard.press('Control+a')
+      await page.keyboard.insertText('Ghi chú kiểm tra')
+      await request('Lưu','memory/update')
+      await page.reload()
+      await request('Cài đặt','spaces/members/list')
+      const loaded=page.waitForResponse(r=>r.url().endsWith('/rpc/memory/list'))
+      await request('Bộ nhớ','memory/list')
+      assert((await (await loaded).json()).json.some(doc=>doc.content==='Ghi chú kiểm tra'))
+    }
+    if(path==='usage/breakdown'){
+      await request('7 ngày','usage/breakdown')
+      await request('30 ngày','usage/breakdown')
+    }
     if(path==='approvalRules/effective'){
       const change=async (label,endpoint)=>{
         const refresh=page.waitForResponse(r=>r.url().endsWith('/rpc/approvalRules/effective'))
@@ -34,6 +50,13 @@ export async function checkPages({page,click,type,shot,post}) {
         await page.waitForTimeout(200)
         return json
       }
+      const ask=await change(/^Hỏi$/,'autoReview/set')
+      assert.equal(ask.mode,'ask')
+      await page.reload()
+      await request('Cài đặt','spaces/members/list')
+      const loaded=page.waitForResponse(r=>r.url().endsWith('/rpc/approvalRules/effective'))
+      await request('Phê duyệt','approvalRules/effective')
+      assert.equal((await (await loaded).json()).json.mode,'ask')
       await type(1,'example.test')
       const added=await change('Hỏi trước khi truy cập','approvalRules/set')
       assert(added.rules.some(r=>r.matchValue==='example.test'&&r.effect==='require_approval'))
@@ -52,6 +75,15 @@ export async function checkPages({page,click,type,shot,post}) {
   await post('/rpc/preferences/update',{json:{labToggle:{feature:'calendar',enabled:true}}})
   await request('Thử lại','calendar/range')
   await shot('calendar-light')
+  await page.context().setOffline(true)
+  try {
+    await click('Tháng sau')
+    await page.getByRole('button',{name:'Thử lại'}).first().waitFor()
+  } finally {
+    await page.context().setOffline(false)
+  }
+  await request('Thử lại','calendar/range')
+  await request('Hôm nay','calendar/range')
   await click('Mới')
   await type(0,'Họp nhóm')
   await request('Lưu','calendar/createEntry')
@@ -81,6 +113,7 @@ export async function checkPages({page,click,type,shot,post}) {
   await shot('routines')
   await click('Trò chuyện')
   await page.setViewportSize({width:1200,height:760})
+  await page.waitForTimeout(300)
   await request('Cài đặt','spaces/members/list')
   await click('Màu sáng')
   await click('Trò chuyện')
