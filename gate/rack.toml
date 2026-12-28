@@ -1,0 +1,7 @@
+schema = 1
+name = "vnbot_furious_gate"
+kind = "bin"
+version = "0.1.0"
+toolchain = "0.3.58"
+
+[dependencies]

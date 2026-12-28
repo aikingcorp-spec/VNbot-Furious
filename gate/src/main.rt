@@ -1,0 +1,57 @@
+#![targets("x86_64-linux")]
+#![never_panics]
+
+use std::io;
+mod json;
+
+#[unconfined]
+fn fill(mut bytes: &mut [u8]) -> bool {
+    while bytes.len() != 0 {
+        match io::read(0, bytes) {
+            Ok(0) | Err(_) => return false,
+            Ok(n) => bytes = bytes.split_at_mut(n).1,
+        }
+    }
+    true
+}
+
+#[unconfined]
+fn send(mut bytes: &[u8]) -> bool {
+    while bytes.len() != 0 {
+        match io::write(1, bytes) {
+            Ok(0) | Err(_) => return false,
+            Ok(n) => bytes = bytes.split_at(n).1,
+        }
+    }
+    true
+}
+
+fn inspect<'a>(header: &'a [u8], frame: &'a [u8], large: bool) -> (u8, &'a [u8], &'a [u8])
+    ensures { result.1.now ≡ header.now × result.2.now ≡ frame.now }
+{
+    (if large { 1 } else { json::check(frame) }, header, frame)
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut data = vec![0u8; 4194304];
+    loop {
+        let mut header = [0u8; 4];
+        if !fill(&mut header) { return 0; }
+        let mut left = u32::from_le_bytes(header) as usize;
+        let large = left > data.len();
+        while left > data.len() {
+            if !fill(&mut data) { return 0; }
+            left = left.wrapping_sub(data.len());
+        }
+        let frame = match data.get_mut(..left) {
+            Some(s) => s,
+            None => return 1,
+        };
+        if !fill(frame) { return 0; }
+        let (reason, prefix, payload) = inspect(&header, frame, large);
+        if reason == 0 {
+            if !send(prefix) || !send(payload) { return 1; }
+        } else if !send(&[0, 0, 0, 0, reason]) { return 1; }
+    }
+}

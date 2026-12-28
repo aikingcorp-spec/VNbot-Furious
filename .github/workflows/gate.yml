@@ -1,0 +1,62 @@
+name: VNBot Furious gate
+on:
+  push:
+    branches: [gate]
+  pull_request:
+    paths: ['gate/**', '.github/workflows/gate.yml']
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: gate
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare user session and sandbox
+        run: |
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          sudo systemctl start "user@$(id -u).service"
+          systemctl --user daemon-reload
+          systemctl --user start dbus.socket
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+          cat /sys/fs/cgroup/cgroup.controllers
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://mirrors.edge.kernel.org/ubuntu/pool/main/b/bubblewrap/bubblewrap_0.9.0-1ubuntu0.3_amd64.deb -o bwrap.deb
+          echo "2461f1beee9cb04c8942739fe1a2b37e7b7c2a3d518f0779dc75f9245baa3094  bwrap.deb" | sha256sum -c -
+          sudo dpkg -i bwrap.deb
+          if ! bwrap --unshare-user --ro-bind / / true; then
+            sudo tee /etc/apparmor.d/gate-bwrap <<'PROFILE'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile gate-bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+            sudo apparmor_parser -r /etc/apparmor.d/gate-bwrap
+          fi
+          bwrap --unshare-all --ro-bind / / true
+      - name: Install pinned rack
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://release.rattlerack.com/rack/release/0.325.9942/rack-0.325.9942-linux-x86_64.tar.gz -o rack.tar.gz
+          echo "36fdc6aae13cec0f6a7cbd1c2e992d40f751e75890d834f0cd1f8c9df43c1845  rack.tar.gz" | sha256sum -c -
+          tar -xzf rack.tar.gz
+          echo "$PWD/rack" >> "$GITHUB_PATH"
+      - name: Resolve toolchain and verify pin
+        run: |
+          rack lock
+          jq -e '.toolchainId == "0.3.58" and .toolchainArchiveSha256 == "ba1cc6b98f46e3a6dec7cccd3358695d3080cf4828ebe85fda079009dc6ffd81" and .cans == []' rack.lock
+          rack fetch
+      - name: Check contracts and build
+        run: |
+          time rack verify
+          time rack build
+          install -m755 "$(rack path)" "$RUNNER_TEMP/vnbot-furious-gate"
+          stat -c '%s bytes' "$RUNNER_TEMP/vnbot-furious-gate"
+      - name: Test framed streams
+        run: python3 test.py "$RUNNER_TEMP/vnbot-furious-gate"
