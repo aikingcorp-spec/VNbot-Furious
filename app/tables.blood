@@ -157,7 +157,7 @@ priv fn formatted(mut v: ui.View<Msg>, t: Theme, body: str,width:f32) {
             }
         } else if !code && (line.starts_with("https://") || line.starts_with("http://")) {v.on_click(click("link:$line",line))}
         if !line.is_empty() {
-            v.text_box("line", line, .Fill, .Hug, v.style(ui.Style { font: ui.Font.sized(pt, face), color: .Some(ink) }))
+            paragraph(mut v,line,width,ui.Font {line_height:pt*1.47,..ui.Font.sized(pt,face)},ink)
         }
         v.end(move part)
     }
