@@ -6,6 +6,7 @@ priv fn failure(s:State,status:u64)->str {
 
 priv fn tr(s:State,key:str)->str {
     match key {
+        "signout" => if s.en {"Sign out"} else {"Đăng xuất"}
         "invalid" => if s.en {"Use https:// or a local address."} else {"Dùng https:// hoặc địa chỉ trên máy của bạn."}
         "expired" => if s.en {"Your session expired. Sign in again."} else {"Phiên đã hết hạn. Bạn đăng nhập lại nhé."}
         "offline" => if s.en {"Can't connect. Check your network and server."} else {"Không kết nối được. Bạn kiểm tra mạng và máy chủ nhé."}

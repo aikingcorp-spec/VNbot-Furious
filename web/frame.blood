@@ -11,7 +11,7 @@ struct Browser {
 pub fn open_surface(width: f32, height: f32, reduced: bool) -> u64 {
     std.hot.box_new<Browser>(Browser {
         width,height,
-        model: State {signed:true,demo:true,reduced}
+        model: State {reduced,browser:true}
         surface: ui.web.Surface.open<Msg>(width, height, reduced)
     })
 }
@@ -173,7 +173,7 @@ pub fn request(handle:u64,mut out:[u8])->u32 {
     defer {std.hot.box_put<Browser>(handle,move s)}
     if s.model.out.is_empty() {return 0}
     let r=s.model.out[0]
-    let data="${r.key}\n${r.path}\n${r.body}"
+    let data="${r.key}\n${r.path}\n${r.body}\n${r.space}"
     if data.len()<=out.len() {
         let bytes=std.bytes.of_str(data)
         for i in 0..data.len() {out[i]=bytes.view_of()[i]}
@@ -188,17 +188,25 @@ pub fn response(handle:u64,data:[u8])->bool {
     defer {std.hot.box_put<Browser>(handle,move s)}
     let raw=std.bytes.to_str(data) ?? {return false}
     let parts=raw.split("\n")
-    if parts.len()!=2 {return false}
+    if parts.len()!=3 {return false}
+    if parts[0]=="start" {
+        s.model.origin=field(std.json.Value.parse(parts[2]) ?? .Null,"origin")
+        s.model.checking=true
+        s.model.out.push(Request {key:"0/restore",path:"/api/auth/get-session",body:"",space:""})
+        s.surface.win.invalidate()
+        return true
+    }
+    if parts[0]=="0/list" && s.model.origin.is_empty() {s.model.demo=true;s.model.signed=true}
     let range=s.surface.win.scroll_range(s.width*0.7,s.height*0.5)
     let bottom=if range is .Some(r) {r.most} else {0.0f32}
     let offset=s.surface.win.scroll_of(ui.key("window").child("root").child("chat").child("history"))
-    let changed=update(mut s.model,Event {action:parts[0].clone(),value:parts[1].clone(),status:200})
+    let changed=update(mut s.model,Event {action:parts[0].clone(),value:parts[2].clone(),status:std.num.parse_u64(parts[1]) ?? 0})
     if changed {
         if parts[0].ends_with("/snapshot") || parts[0].ends_with("/live") {
             s.follow=s.model.scroll==1 || offset+4.0>=bottom
             s.model.scroll=0
         }
-        if parts[0]=="0/list" {let _=update(mut s.model,Event {action:"bot:shop",value:"",status:0})}
+        if s.model.demo && parts[0]=="0/list" {let _=update(mut s.model,Event {action:"bot:shop",value:"",status:0})}
         s.surface.win.invalidate()
     }
     changed

@@ -28,7 +28,9 @@ priv fn access_action(mut s:State,action:str,prefix:str,e:Event)->bool {
         if !s.code {s.error=failure(s,e.status)}
         return true
     }
-    if action=="session" {
+    if action=="restore" && e.status!=200 {read_access(mut s);return true}
+    if action=="session" || action=="restore" {
+        s.checking=false
         s.signing=false
         if e.status!=200 {
             s.error=if e.status>=400 && e.status<500 {tr(s,"wrong")} else {failure(s,e.status)}
@@ -36,6 +38,12 @@ priv fn access_action(mut s:State,action:str,prefix:str,e:Event)->bool {
         }
         s.code=false
         s.signed=true
+        if s.browser {
+            let identity=std.json.Value.parse(e.value) ?? .Null
+            s.account=field(identity,"id")
+            s.email=field(identity,"email")
+            s.generation+=1
+        }
         rpc(mut s,"list","spaces/list","")
         return true
     }

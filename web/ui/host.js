@@ -1,3 +1,4 @@
+import { transport } from '../transport.js'
 import { demo } from '../demo.js'
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
@@ -919,11 +920,16 @@ export async function start(opts = {}) {
   runtimeReady = true
   let queued = false
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  const request = demo((key,data) => {
-    if (tornDown || !ui.response(key,data) || queued) return
+  const reply = (key,data,status) => {
+    if (tornDown || !ui.response(key,data,status) || queued) return
     queued = true
     queueMicrotask(() => { queued = false; send() })
-  }, location.search === '?bench=200' ? 200 : 2)
+  }
+  const params = new URLSearchParams(location.search)
+  const request = params.has('demo')
+    ? demo((key,json)=>reply(key,{json},200),params.get('bench')==='200'?200:2)
+    : transport(reply)
+  if (!params.has('demo')) reply('start',{origin:location.origin},200)
 
   function clearSchedule() {
     if (raf) { cancelAnimationFrame(raf); raf = 0 }
@@ -956,6 +962,7 @@ export async function start(opts = {}) {
   function teardown() {
     if (tornDown) return
     tornDown = true
+    request.close?.()
     lastFrame = null
     lastInterleaved = false
     releasePointer()
