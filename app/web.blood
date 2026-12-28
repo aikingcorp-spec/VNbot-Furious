@@ -1,0 +1,21 @@
+namespace bloodbot
+
+// Offline smoke test of the shared screens, with no desktop services or browser imports.
+priv fn frame(s:State,width:f32)->bool {
+    let surface=ui.web.Surface.open<Msg>(width,740.0,false)
+    let model=s.clone()
+    let header=surface.step_with(mut model,0,0,0,0,0,draw,on)
+    header.runs>0 && !header.quit
+}
+
+pub fn main()->u8 {
+    let s=State {origin:"/",access:Access {password:true,otp:true}}
+    if !frame(s,420.0) {return 1}
+    s.signed=true
+    s.bots=std.json.Value.parse(r#"[{"id":"shop","name":"VNBot Furious"}]"#) ?? .Null
+    if !frame(s,1120.0) {return 2}
+    open_chat(mut s,"shop","VNBot Furious")
+    s.dark=true
+    if !frame(s,420.0) || !frame(s,1120.0) {return 3}
+    0
+}
