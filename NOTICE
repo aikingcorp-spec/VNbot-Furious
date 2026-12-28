@@ -1,0 +1,10 @@
+VNBot Blood
+Copyright 2026 AIKING and the VNBot Blood contributors
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The client in app/ started from the Blood client of Rakazo v0.47.0
+(https://github.com/elie222/rakazo), Copyright 2026 Rakazo contributors,
+licensed under the Apache License, Version 2.0. VNBot Blood has changed it.
+
+Built with Blood (https://github.com/anomalyco/blood) and wgpu-native
+(https://github.com/gfx-rs/wgpu-native), each under its own license.
