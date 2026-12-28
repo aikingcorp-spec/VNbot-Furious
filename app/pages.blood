@@ -1,0 +1,18 @@
+namespace bloodbot
+
+priv fn page_key(key:str)->bool {
+    key=="settings" || key=="language" || key=="chat" || key=="calendar" || key=="jobs" || key=="collections" ||
+        key.starts_with("pref-") || key.starts_with("cal-") || key.starts_with("job-") || key.starts_with("lib-")
+}
+
+priv fn page_action(mut s:State,key:str,e:Event)->bool {
+    if key=="language" {s.en=!s.en;return true}
+    if key=="settings" || key.starts_with("pref-") {return preference_action(mut s,key,e)}
+    if key=="collections" || key.starts_with("lib-") {return library_action(mut s,key,e)}
+    if key=="jobs" || key.starts_with("job-") {return routine_action(mut s,key,e)}
+    if key=="chat" || key=="calendar" {
+        s.library=Library {}
+        s.jobs=Routines {}
+    }
+    agenda_action(mut s,key,e)
+}

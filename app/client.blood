@@ -146,8 +146,7 @@ priv fn update(mut s:State,e:Event)->bool {
         return true
     }
     if e.status==401 || (action=="logout" && e.status==200) {
-        s.agenda=Agenda {}
-        s.page="chat"
+        reset_pages(mut s)
         open_chat(mut s,"","")
         s.signed=false
         s.bots=.Null
@@ -158,7 +157,7 @@ priv fn update(mut s:State,e:Event)->bool {
         if action!="logout" {s.error=tr(s,"expired")}
         return true
     }
-    if !s.demo && (action=="calendar" || action=="chat" || action.starts_with("cal-")) {return agenda_action(mut s,action,e)}
+    if !s.demo && page_key(action) {return page_action(mut s,action,e)}
     if action=="collapse" {s.collapsed=!s.collapsed;return true}
     if action=="settings" || action=="search" || action=="new" {
         s.panel=if s.panel==action {""} else {action.clone()}
@@ -225,6 +224,9 @@ priv fn update(mut s:State,e:Event)->bool {
         open_chat(mut s,field(data,"id"),field(data,"name"))
     } else if action=="list" {
         let current=get(data,"current")
+        if !s.space.is_empty() && s.space!=field(current,"id") {open_chat(mut s,"","");reset_pages(mut s)}
+        s.prefs.spaces=get(data,"spaces")
+        s.prefs.name=field(current,"name")
         s.space=field(current,"id")
         s.bots=get(current,"bots")
         s.error=""

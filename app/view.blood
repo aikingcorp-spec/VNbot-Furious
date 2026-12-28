@@ -135,7 +135,7 @@ priv fn navigation(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool) {
     if s.demo || !s.space.is_empty() {
         tool(mut v,s,t,"chat","messages-square")
         tool(mut v,s,t,"calendar","calendar")
-        if s.demo {tool(mut v,s,t,"collections","table-2")}
+        tool(mut v,s,t,"collections","table-2")
     }
     if wide && s.collapsed && s.page=="chat" {tool(mut v,s,t,"collapse","panel-left")}
     v.end(move rail)
@@ -203,7 +203,6 @@ priv fn sidebar(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     text(mut v,"personal",tr(s,"personal"),12.0,2,t.muted)
     v.end(move group)
     roster(mut v,s,t,width)
-    if s.browser && !s.demo && s.panel=="settings" {button(mut v,t,"signout",tr(s,"signout"),false)}
     let foot=v.open_row("foot",ui.Box {align:.Center,gap:10.0})
     tool(mut v,s,t,"settings","")
     if s.panel=="settings" {
@@ -249,7 +248,9 @@ priv fn draw(s:State,mut v:ui.View<Msg>) {
         let rail=if s.page=="calendar" && v.width()<340.0 {0.0f32} else if (wide || show || s.page!="chat") {t.rail} else {0.0f32}
         if rail>0.0 {navigation(mut v,s,t,wide)}
         if s.page=="calendar" {if s.demo {calendar(mut v,s,t)} else {agenda_view(mut v,s,t)}}
-        else if s.page=="collections" {samples(mut v,s,t)}
+        else if s.page=="settings" {preferences_view(mut v,s,t)}
+        else if s.page=="jobs" {routine_view(mut v,s,t)}
+        else if s.page=="collections" {if s.demo {samples(mut v,s,t)} else {library_view(mut v,s,t)}}
         else {
             let width=if wide {t.sidebar} else {v.width()-rail}
             if show {sidebar(mut v,s,t,wide,width)}

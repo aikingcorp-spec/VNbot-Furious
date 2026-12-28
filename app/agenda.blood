@@ -14,9 +14,9 @@ priv fn civil(ns:i64)->str {
 }
 
 priv fn first_day(value:i64)->i64 {
-    let day=value
-    while !civil(day)[8..10].starts_with("01") {day-=DAY_NS}
-    day
+    let month=civil(value)[0..7]
+    let first=std.time.parse_rfc3339("${month}-01T00:00:00Z") ?? {return value}
+    first.ns
 }
 
 priv fn next_month(first:i64)->i64 {first_day(first+32*DAY_NS)}
@@ -139,6 +139,13 @@ priv fn agenda_view(mut v:ui.View<Msg>,s:State,t:Theme) {
                 v.end(move col)
             }
             v.end(move names)
+            let marked:Map<str,str>=Map.new()
+            for n in 0..a.entries.len() {
+                let item=a.entries.at(n) ?? .Null
+                let instant=std.time.parse_rfc3339(field(item,"startsAt")) ?? {continue}
+                let day=(instant.ns+VN_OFFSET)/DAY_NS
+                if (marked.get("$day") ?? "").is_empty() {marked.insert("$day",field(item,"title"))}
+            }
             let offset=(a.first/DAY_NS+3)%7
             let count=(next_month(a.first)-a.first)/DAY_NS
             for w in 0i64..6 {
@@ -149,13 +156,33 @@ priv fn agenda_view(mut v:ui.View<Msg>,s:State,t:Theme) {
                     if i<0 || i>=count {
                         let blank=v.open_col("blank-$j",ui.Box {})
                         v.end(move blank)
-                    } else {button(mut v,t,"cal-day-$i","${i+1}",a.first+i*DAY_NS==a.selected)}
+                    } else {
+                        let day=a.first/DAY_NS+i
+                        let title=marked.get("$day") ?? ""
+                        let compact=v.width()<740.0
+                        let chosen=day==a.selected/DAY_NS
+                        let cell=v.open_col("cell-$i",ui.Box {h:.Fixed(if compact {42.0} else {72.0}),gap:5.0,align:if compact {.Center} else {.End},pad:ui.Insets.all(5.0),style:v.style(ui.Style {bg:.Some(if chosen {t.active} else {t.bg}),hover_bg:.Some(t.raised),border:.Some(t.line),border_w:1.0,radius:6.0})})
+                        v.on_click(click("cal-day-$i","${i+1}"))
+                        text(mut v,"day","${i+1}",13.0,if chosen {2} else {0},t.ink)
+                        if !title.is_empty() {
+                            if compact {
+                                let dot=v.open_col("dot",ui.Box {w:.Fixed(5.0),h:.Fixed(5.0),style:fill(mut v,t.accent,3.0)})
+                                v.end(move dot)
+                            } else {
+                                let tag=v.open_row("event",ui.Box {h:.Fixed(22.0),align:.Center,pad:ui.Insets.xy(4.0,0.0),style:fill(mut v,t.raised,8.0)})
+                                text(mut v,"event-title",elide(mut v,title,(v.width()-100.0)/7.0-20.0,11.0),11.0,1,t.ink)
+                                v.end(move tag)
+                            }
+                        }
+                        v.end(move cell)
+                    }
                 }
                 v.end(move week)
             }
             text(mut v,"selected",civil(a.selected)[0..10],14.0,2,t.ink)
         }
         button(mut v,t,"cal-new",tr(s,"cal-new"),true)
+        if s.bots.len()>0 {button(mut v,t,"jobs",tr(s,"jobs"),false)}
         let found=false
         for i in 0..a.entries.len() {
             let row=a.entries.at(i) ?? .Null

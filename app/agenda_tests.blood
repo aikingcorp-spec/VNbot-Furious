@@ -26,3 +26,15 @@ test "calendar only deletes editable records after confirmation" {
     assert s.out[0].path=="/rpc/calendar/deleteEntry"
     assert field(get(std.json.Value.parse(s.out[0].body)?,"json"),"recordId")=="w"
 }
+
+test "daily schedules are readable and other schedules are preserved" {
+    assert daily_clock(std.json.Value.parse(r#"{"crons":["0 8 * * *"]}"#)?)=="08:00"
+    assert daily_clock(std.json.Value.parse(r#"{"crons":["0 8 * * 1"]}"#)?)==""
+    let s=State {signed:true,page:"jobs"}
+    s.jobs.item=std.json.Value.parse(r#"{"id":"weekly","editable":true,"name":"Report","prompt":"Read"}"#)?
+    assert update(mut s,Event {action:"job-edit",status:0,value:""})
+    s.jobs.name="Updated"
+    assert update(mut s,Event {action:"job-save",status:0,value:""})
+    assert s.out[0].path=="/rpc/routines/update"
+    assert !s.out[0].body.contains("crons")
+}

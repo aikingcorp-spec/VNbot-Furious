@@ -1,0 +1,66 @@
+namespace bloodbot
+
+priv fn pref_path(key:str)->str {
+    match key {
+        "pref-pages" => "pages/list"
+        "pref-memory" => "memory/list"
+        "pref-usage" => "usage/summary"
+        "pref-apps" => "connections/list"
+        "pref-models" => "models/list"
+        "pref-rules" => "approvalRules/effective"
+        _ => ""
+    }
+}
+
+priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let section=s.prefs.section
+    let data=s.prefs.data
+    text(mut v,"section",tr(s,section),17.0,2,t.ink)
+    button(mut v,t,"settings",tr(s,"close"),false)
+    if !s.prefs.request.is_empty() {text(mut v,"wait",tr(s,"wait"),14.0,1,t.muted);return}
+    if !s.prefs.error.is_empty() {
+        v.text_box("problem",s.prefs.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
+        button(mut v,t,section,tr(s,"retry-access"),false)
+        return
+    }
+    if section=="pref-computer" {
+        pair(mut v,t,"computer",s.title,tr(s,"computer-${field(data,"state")}"),false)
+        return
+    }
+    if section=="pref-pages" {
+        let pages=get(data,"items")
+        if pages.len()==0 {text(mut v,"empty",tr(s,"none"),14.0,1,t.muted)}
+        for i in 0..pages.len() {button(mut v,t,"pref-open-$i",field(pages.at(i) ?? .Null,"title"),false)}
+        return
+    }
+    if section=="pref-usage" {
+        pair(mut v,t,"runs",tr(s,"runs"),get(data,"runs").encode(),false)
+        if !get(data,"modelCalls").is_null() {pair(mut v,t,"calls",tr(s,"calls"),get(data,"modelCalls").encode(),false)}
+        return
+    }
+    if section=="pref-rules" {
+        pair(mut v,t,"mode",tr(s,"main-mode"),tr(s,field(data,"mode")),false)
+        if !field(data,"awayMode").is_empty() {pair(mut v,t,"away",tr(s,"away"),tr(s,field(data,"awayMode")),false)}
+        let rules=get(data,"rules")
+        for i in 0..rules.len() {
+            let rule=rules.at(i) ?? .Null
+            text(mut v,"effect-$i",tr(s,field(rule,"effect")),14.0,1,t.ink)
+            v.text_box("rule-$i",field(rule,"matchValue"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(13.0,0),color:.Some(t.muted)}))
+        }
+        return
+    }
+    let found=false
+    for i in 0..data.len() {
+        let row=data.at(i) ?? .Null
+        if section=="pref-apps" {
+            pair(mut v,t,"app-$i",field(row,"displayName"),tr(s,"app-${field(row,"status")}"),false)
+        } else if section=="pref-memory" {
+            v.text_box("memory-$i",field(row,"content"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
+        } else {
+            if get(row,"credentialIds").len()==0 && !(get(row,"managed").as_bool() ?? false) {continue}
+            text(mut v,"model-$i",field(row,"label"),14.0,1,t.ink)
+        }
+        found=true
+    }
+    if !found {text(mut v,"empty",tr(s,"none"),14.0,1,t.muted)}
+}

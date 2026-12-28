@@ -24,6 +24,12 @@ export function transport(reply) {
     const generation = Number(key.split('/')[0])
     if (closed || generation < epoch) return
     if (generation !== epoch) { epoch = generation; clearTimeout(retry); abort() }
+    if (path === "local:page") {
+      const url = new URL("/page/" + encodeURIComponent(input), location.origin)
+      url.searchParams.set("space", space)
+      location.assign(url)
+      return
+    }
     const controller = new AbortController()
     active.add(controller)
     const live = path.endsWith('/subscribe')
