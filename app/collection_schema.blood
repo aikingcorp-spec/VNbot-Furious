@@ -1,0 +1,33 @@
+namespace bloodbot
+
+priv struct NewField {name:str="", kind:str="text", choosing:bool=false}
+
+priv fn schema_action(mut lib:Library,key:str)->bool {
+    if !lib.creating {return false}
+    if key=="lib-schema-add" && lib.schema.len()<58 {lib.schema.push(NewField {});return true}
+    for i in 0..lib.schema.len() {
+        if key=="lib-schema-$i" {lib.schema[i].choosing=!lib.schema[i].choosing;return true}
+        if key=="lib-schema-remove-$i" {let _=lib.schema.remove(i) ?? {return false};return true}
+        for kind in ["text","number","date","boolean","email","phone","url","multi_select"] {
+            if key=="lib-schema-$i-$kind" {lib.schema[i].kind=kind.clone();lib.schema[i].choosing=false;return true}
+        }
+    }
+    false
+}
+
+priv fn schema_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    for i in 0..s.library.schema.len() {
+        let col=s.library.schema[i]
+        let block=card(mut v,t,"column-$i")
+        labeled_field(mut v,t,"lib-field-$i",tr(s,"field-name"),col.name)
+        select_row(mut v,t,"lib-schema-$i",tr(s,"kind-${col.kind}"),col.choosing)
+        if col.choosing {
+            for kind in ["text","number","date","boolean","email","phone","url","multi_select"] {
+                menu_item(mut v,t,"lib-schema-$i-$kind",tr(s,"kind-$kind"),kind==col.kind)
+            }
+        }
+        action_button(mut v,t,"lib-schema-remove-$i",tr(s,"remove-field"),.Quiet)
+        v.end(move block)
+    }
+    if s.library.schema.len()<58 {action_button(mut v,t,"lib-schema-add",tr(s,"add-field"),.Secondary)}
+}

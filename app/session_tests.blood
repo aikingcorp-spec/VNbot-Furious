@@ -1,0 +1,32 @@
+namespace bloodbot
+
+test "an expired browser session keeps a draft only for its original account and space" {
+    let s=State {browser:true,signed:true,account:"first",email:"a@example.test",space:"one",bot:"helper",draft:"unfinished"}
+    assert update(mut s,Event {action:"0/snapshot",status:401,value:""})
+    assert !s.signed && s.bot.is_empty() && s.draft.is_empty() && s.bots.is_null()
+    assert !update(mut s,Event {action:"0/list",status:200,value:"{}"})
+    s.signed=true
+    s.account="second"
+    s.space="one"
+    open_chat(mut s,"helper","Helper")
+    assert s.draft.is_empty()
+    open_chat(mut s,"","")
+    s.account="first"
+    s.space="two"
+    open_chat(mut s,"helper","Helper")
+    assert s.draft.is_empty()
+    open_chat(mut s,"","")
+    s.space="one"
+    open_chat(mut s,"helper","Helper")
+    assert s.draft=="unfinished"
+    assert update(mut s,Event {action:"logout",status:200,value:"{}"})
+    assert !s.signed && s.draft.is_empty() && s.drafts.len()==0
+}
+
+test "reconnecting a group resumes the cursor and refreshes the transcript" {
+    let s=State {signed:true,browser:true,group:true,bot:"group",cursor:17}
+    assert update(mut s,Event {action:"online",value:"",status:200})
+    assert s.out.len()==2 && s.out[0].path=="/rpc/threads/subscribe"
+    assert s.out[0].body.contains("\"cursor\":17") && s.out[0].body.contains("\"groupId\"")
+    assert s.out[1].path=="/rpc/threads/get"
+}

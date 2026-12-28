@@ -1,7 +1,7 @@
 namespace bloodbot
 
 @derive(Copy)
-priv struct Theme { bg: ui.Color, ink: ui.Color, muted: ui.Color, line: ui.Color, side:ui.Color, raised: ui.Color, active: ui.Color, user: ui.Color, accent:ui.Color, row:f32=58.0, control:f32=40.0, radius:f32=20.0, body:f32=15.0, rail:f32=52.0, sidebar:f32=316.0 }
+priv struct Theme { surface:ui.Color, input_border:ui.Color, selected_bg:ui.Color, destructive:ui.Color, bg: ui.Color, ink: ui.Color, muted: ui.Color, line: ui.Color, side:ui.Color, raised: ui.Color, active: ui.Color, user: ui.Color, accent:ui.Color, row:f32=58.0, control:f32=40.0, radius:f32=20.0, body:f32=15.0, rail:f32=52.0, sidebar:f32=316.0 }
 priv fn gray(n: u8) -> ui.Color { ui.Color.srgb(n, n, n, 1.0) }
 priv const BOT_COLORS: [[u8;3];8] = [[103,118,61],[108,118,61],[162,146,123],[78,91,128],[163,111,111],[29,126,121],[178,48,42],[143,106,13]]
 priv fn bot_color(index:u64)->ui.Color {
@@ -9,8 +9,8 @@ priv fn bot_color(index:u64)->ui.Color {
     ui.Color.srgb(c[0],c[1],c[2],1.0)
 }
 priv fn theme(dark: bool) -> Theme {
-    if dark { Theme { bg: gray(22), ink: gray(247), muted: gray(163), side:gray(14), line: gray(44), raised: gray(31), active: ui.Color.srgb(35,37,26,1.0), user:bot_color(0), accent:ui.Color.srgb(147,164,96,1.0) } }
-    else { Theme { bg: gray(255), ink: gray(23), muted: gray(111), side:gray(245), line: gray(227), raised: gray(242), active: ui.Color.srgb(220,222,211,1.0), user:bot_color(0), accent:ui.Color.srgb(109,124,61,1.0) } }
+    if dark { Theme { surface:gray(32),input_border:gray(95),selected_bg:gray(73),destructive:ui.Color.srgb(255,100,99,1.0), bg: gray(22), ink: gray(247), muted: gray(163), side:gray(14), line: gray(44), raised: gray(31), active: ui.Color.srgb(35,37,26,1.0), user:bot_color(0), accent:ui.Color.srgb(147,164,96,1.0) } }
+    else { Theme { surface:gray(255),input_border:gray(148),selected_bg:gray(255),destructive:ui.Color.srgb(205,40,52,1.0), bg: gray(255), ink: gray(23), muted: gray(111), side:gray(245), line: gray(227), raised: gray(242), active: ui.Color.srgb(220,222,211,1.0), user:bot_color(0), accent:ui.Color.srgb(109,124,61,1.0) } }
 }
 
 
@@ -27,7 +27,7 @@ priv fn button(mut v: ui.View<Msg>, t: Theme, key: str, label: str, solid: bool)
 }
 
 priv fn spec(mut v: ui.View<Msg>, t: Theme) -> ui.FieldSpec {
-    ui.FieldSpec { style: v.style(ui.Style { font: ui.Font.sized(15.0, 0), color: .Some(t.ink), bg: .Some(t.raised), radius: t.radius, pad: ui.Insets.xy(10.0, 6.0) }) }
+    ui.FieldSpec { h:.Fixed(44.0), style: v.style(ui.Style { font: ui.Font.sized(15.0, 0), color: .Some(t.ink), bg: .Some(t.raised), radius: t.radius, pad: ui.Insets.xy(10.0, 6.0) }) }
 }
 
 priv fn elide(mut v: ui.View<Msg>, value: str, limit: f32, pt: f32, face:u8=0) -> str {
@@ -59,7 +59,11 @@ priv fn notice(mut v:ui.View<Msg>,s:State,t:Theme) {
 
 priv fn login(mut v:ui.View<Msg>,s:State,t:Theme) {
     let root=v.open_col("login",ui.Box {h:.Fill,align:.Center,justify:.Center,gap:18.0})
-    text(mut v,"brand","VNBot Furious",28.0,2,t.ink)
+    let mark=v.open_row("logo",ui.Box {align:.Center,justify:.Center,gap:6.0})
+    face(mut v,0,false,s)
+    text(mut v,"brand","VNBot Furious",26.0,2,t.ink)
+    icon(mut v,"leaf",t.accent,12.0)
+    v.end(move mark)
     let form=v.open_col("form",ui.Box {w:.Fixed(328.0),gap:12.0})
     if s.origin.is_empty() {
         text(mut v,"label",tr(s,"server"),15.0,1,t.ink)
@@ -67,7 +71,7 @@ priv fn login(mut v:ui.View<Msg>,s:State,t:Theme) {
         v.on_key(.Enter,ui.Mods {},click("use-server",""))
         button(mut v,t,"use-server",tr(s,"use-server"),true)
     } else {
-        v.text_box("server",s.origin,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.muted)}))
+        if !s.browser {v.text_box("server",s.origin,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.muted)}))}
         if s.checking || s.signing {text(mut v,"wait",tr(s,"wait"),14.0,0,t.muted)}
         else if !s.access.password && !s.access.otp {button(mut v,t,"retry-access",tr(s,"retry-access"),true)}
         else {
@@ -83,11 +87,14 @@ priv fn login(mut v:ui.View<Msg>,s:State,t:Theme) {
             if s.code {button(mut v,t,"change-email",tr(s,"change-email"),false)}
             else if s.access.otp {button(mut v,t,"email-code",tr(s,"email-code"),!s.access.password)}
         }
-        if !s.signing {button(mut v,t,"change-server",tr(s,"change-server"),false)}
+        if !s.browser && !s.signing {button(mut v,t,"change-server",tr(s,"change-server"),false)}
     }
     notice(mut v,s,t)
     v.end(move form)
-    control(mut v,s,t,"theme",false)
+    let prefs=v.open_row("prefs",ui.Box {justify:.Center,gap:8.0})
+    tool(mut v,s,t,"language","")
+    tool(mut v,s,t,"theme",if s.dark {"sun"} else {"moon"})
+    v.end(move prefs)
     v.end(move root)
 }
 
@@ -97,6 +104,15 @@ priv fn icon(mut v:ui.View<Msg>,name:str,ink:ui.Color,size:f32) {
     let k=size/24.0
     v.canvas_static("glyph",ui.Size {w:size,h:size},|mut c| {
         let st=ui.canvas.StrokeStyle {ink,width:if leaf {0.85*k} else {2.0*k},caps:1}
+        if name=="down" {
+            c.line(ui.canvas.Pt.new(12.0*k,3.0*k),ui.canvas.Pt.new(12.0*k,21.0*k),st)
+            for x in [4.0f32,20.0f32] {c.line(ui.canvas.Pt.new(x*k,13.0*k),ui.canvas.Pt.new(12.0*k,21.0*k),st)}
+        }
+        if name=="document" {
+            for x in [5.0f32,19.0f32] {c.line(ui.canvas.Pt.new(x*k,2.0*k),ui.canvas.Pt.new(x*k,22.0*k),st)}
+            for y in [2.0f32,22.0f32] {c.line(ui.canvas.Pt.new(5.0*k,y*k),ui.canvas.Pt.new(19.0*k,y*k),st)}
+            for y in [9.0f32,14.0f32] {c.line(ui.canvas.Pt.new(9.0*k,y*k),ui.canvas.Pt.new(15.0*k,y*k),st)}
+        }
         for i in start..end {
             let p=ICONS[i]
             let a=ui.canvas.Pt.new(p[1]*k,p[2]*k)
@@ -120,7 +136,8 @@ priv fn tool(mut v:ui.View<Msg>,s:State,t:Theme,key:str,glyph:str) {
     v.button_box("action",label,.Fill,.Fill,style,click(key,""))
     let b=v.open_row("overlay",ui.Box {h:.Fill,align:.Center,justify:.Center})
     v.decorative()
-    if key=="settings" {
+    if key=="language" {text(mut v,"locale",if s.en {"VI"} else {"EN"},12.0,2,t.ink)}
+    else if key=="settings" {
         let end=1u64
         while end<s.email.len() && !s.email.is_char_boundary(end) {end+=1}
         let initial=if s.email.is_empty() {"K"} else {s.email[0..end].upper()}
@@ -132,7 +149,7 @@ priv fn tool(mut v:ui.View<Msg>,s:State,t:Theme,key:str,glyph:str) {
 
 priv fn navigation(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool) {
     let rail=v.open_col("rail",ui.Box {w:.Fixed(t.rail-1.0),h:.Fill,align:.Center,gap:6.0,pad:ui.Insets.xy(0.0,8.0),style:fill(mut v,t.side,0.0)})
-    if s.demo {
+    if s.demo || !s.space.is_empty() {
         tool(mut v,s,t,"chat","messages-square")
         tool(mut v,s,t,"calendar","calendar")
         tool(mut v,s,t,"collections","table-2")
@@ -151,6 +168,8 @@ priv fn roster(mut v:ui.View<Msg>,s:State,t:Theme,width:f32) {
         let bot=s.bots.at(i) ?? .Null
         let id=field(bot,"id")
         let name=field(bot,"name")
+        if get(bot,"pinned").as_bool() ?? false {name="★ $name"}
+        if get(bot,"unread").as_bool() ?? false {name="● $name"}
         let preview=field(bot,"preview")
         if !query.is_empty() && !name.lower().contains(query) && !preview.lower().contains(query) {
             let matched=false
@@ -187,7 +206,7 @@ priv fn sidebar(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     v.end(move mark)
     v.space()
     tool(mut v,s,t,"search",if s.panel=="search" {"x"} else {"search"})
-    if s.demo {tool(mut v,s,t,"new",if s.panel=="new" {"x"} else {"plus"})}
+    tool(mut v,s,t,"new",if s.panel=="new" {"x"} else {"plus"})
     v.end(move top)
     if s.panel=="search" {
         v.field("query",tr(s,if s.demo {"query"} else {"bots"}),s.query,spec(mut v,t),|move x:str| {Msg {key:"query",label:move x}})
@@ -195,6 +214,7 @@ priv fn sidebar(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
         v.field("name",tr(s,"name"),s.new_name,spec(mut v,t),|move x:str| {Msg {key:"new-name",label:move x}})
         v.on_key(.Enter,ui.Mods {},click("create",""))
         if !s.new_name.trim().is_empty() {button(mut v,t,"create",tr(s,"create"),true)}
+        if !s.demo {catalog(mut v,s,t,width)}
     }
     if s.bot.is_empty() {notice(mut v,s,t)}
     let group=v.open_row("group",ui.Box {h:.Fixed(34.0),align:.End,pad:ui.Insets.xy(10.0,0.0)})
@@ -243,10 +263,12 @@ priv fn draw(s:State,mut v:ui.View<Msg>) {
     if !s.signed {login(mut v,s,t)}
     else {
         let show=if wide {!s.collapsed} else {s.bot.is_empty()}
-        let rail=if s.page=="calendar" && v.width()<340.0 {0.0f32} else if (s.demo || (wide && s.collapsed)) && (wide || show || s.page!="chat") {t.rail} else {0.0f32}
+        let rail=if s.page=="calendar" && v.width()<340.0 {0.0f32} else if (wide || show || s.page!="chat") {t.rail} else {0.0f32}
         if rail>0.0 {navigation(mut v,s,t,wide)}
-        if s.page=="calendar" {calendar(mut v,s,t)}
-        else if s.page=="collections" {samples(mut v,s,t)}
+        if s.page=="calendar" {if s.demo {calendar(mut v,s,t)} else {agenda_view(mut v,s,t)}}
+        else if s.page=="settings" {preferences_view(mut v,s,t)}
+        else if s.page=="jobs" {routine_view(mut v,s,t)}
+        else if s.page=="collections" {if s.demo {samples(mut v,s,t)} else {library_view(mut v,s,t)}}
         else {
             let width=if wide {t.sidebar} else {v.width()-rail}
             if show {sidebar(mut v,s,t,wide,width)}

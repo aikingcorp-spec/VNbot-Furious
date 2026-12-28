@@ -1,0 +1,60 @@
+namespace bloodbot
+
+test "calendar uses Vietnam midnight, leap month and rejects an old response" {
+    let s=State {signed:true,wall:std.time.parse_rfc3339("2024-01-31T17:00:00Z")?.ns}
+    assert update(mut s,Event {action:"calendar",value:"",status:0})
+    let request=s.out[0]
+    let input=get(std.json.Value.parse(request.body)?,"json")
+    assert std.time.parse_rfc3339(field(input,"from"))?.ns==s.wall
+    assert std.time.parse_rfc3339(field(input,"to"))?.ns==s.wall+29*DAY_NS
+    let old=request.key.clone()
+    assert update(mut s,Event {action:"chat",value:"",status:0})
+    assert update(mut s,Event {action:"calendar",value:"",status:0})
+    assert !update(mut s,Event {action:old,value:r#"{"json":[]}"#,status:200})
+    assert s.agenda.entries.is_null()
+}
+
+test "calendar only deletes editable records after confirmation" {
+    let s=State {signed:true,page:"calendar"}
+    s.agenda.entries=std.json.Value.parse(r#"[{"recordId":"r","editable":false},{"recordId":"w","editable":true,"startsAt":"2026-05-01T01:00:00Z"}]"#)?
+    for action in ["cal-edit-0","cal-edit-1","cal-delete"] {
+        assert update(mut s,Event {action:action.clone(),value:"",status:0})
+        if action=="cal-edit-0" {assert !s.agenda.editing}
+        assert s.out.is_empty()
+    }
+    assert update(mut s,Event {action:"cal-yes",value:"",status:0})
+    assert s.out[0].path=="/rpc/calendar/deleteEntry"
+    assert field(get(std.json.Value.parse(s.out[0].body)?,"json"),"recordId")=="w"
+}
+
+test "daily schedules are readable and other schedules are preserved" {
+    assert daily_clock(std.json.Value.parse(r#"{"crons":["0 8 * * *"]}"#)?)=="08:00"
+    assert daily_clock(std.json.Value.parse(r#"{"crons":["0 8 * * 1"]}"#)?)==""
+    let s=State {signed:true,page:"jobs"}
+    s.jobs.item=std.json.Value.parse(r#"{"id":"weekly","editable":true,"name":"Report","prompt":"Read"}"#)?
+    assert update(mut s,Event {action:"job-edit",status:0,value:""})
+    s.jobs.name="Updated"
+    assert update(mut s,Event {action:"job-save",status:0,value:""})
+    assert s.out[0].path=="/rpc/routines/update"
+    assert !s.out[0].body.contains("crons")
+}
+
+test "moving an event saves Vietnam time, all-day and notes and reloads its new month" {
+    let s=State {signed:true,page:"calendar"}
+    s.agenda.entries=std.json.Value.parse(r#"[{"recordId":"a","editable":true,"title":"Team","startsAt":"2026-05-01T01:00:00Z"}]"#)?
+    assert agenda_action(mut s,"cal-edit-0",Event {action:"",status:0,value:""})
+    assert s.agenda.date=="01/05/2026" && s.agenda.time=="08:00"
+    s.agenda.date="31/06/2026"
+    assert agenda_action(mut s,"cal-save",Event {action:"",status:0,value:""})
+    assert !s.agenda.error.is_empty() && s.out.is_empty()
+    s.agenda.date="02/06/2026"
+    s.agenda.notes="Check"
+    s.agenda.all_day=true
+    assert agenda_action(mut s,"cal-save",Event {action:"",status:0,value:""})
+    let args=get(std.json.Value.parse(s.out[0].body)?,"json")
+    assert field(args,"notes")=="Check"
+    assert (get(args,"allDay").as_bool() ?? false)
+    assert std.time.parse_rfc3339(field(args,"startsAt"))?.ns==std.time.parse_rfc3339("2026-06-01T17:00:00Z")?.ns
+    assert update(mut s,Event {action:"0/cal-write-1",status:200,value:"{}"})
+    assert event_date(s.agenda.first)=="01/06/2026"
+}

@@ -32,7 +32,7 @@ priv fn paragraph(mut v:ui.View<Msg>,body:str,width:f32,font:ui.Font,ink:ui.Colo
             used=0.0
             continue
         }
-        let step=advance(cp,0)*font.size_pt/1000.0
+        let step=advance(cp,if font.face==2 {1u64} else {0u64})*font.size_pt/1000.0
         if cp==32 {space=i;after_space=used+step}
         if used+step>width && i>start {
             let end=if space>start {space} else {i}

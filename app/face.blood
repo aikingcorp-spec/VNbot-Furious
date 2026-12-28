@@ -128,10 +128,13 @@ priv fn expression(s:State,kind:u64,selected:bool,r:ui.Rect)->Pose {
     p
 }
 
-priv fn trace(mut c:ui.canvas.Ctx,r:[f32;7],p:Pose) {
-    let rgb=MASCOT_INK[r[1].to_u64()]
+priv fn trace(mut c:ui.canvas.Ctx,r:[f32;7],p:Pose,inks:[ui.Color;3]) {
     let part=r[0]
-    let ink=ui.Color.srgb(rgb[0],rgb[1],rgb[2],if part==0.0 {0.017} else {1.0})
+    let index=r[1].to_u64()
+    let ink=if index<3 {inks[index]} else {
+        let rgb=MASCOT_INK[index]
+        ui.Color.srgb(rgb[0],rgb[1],rgb[2],if part==0.0 {0.017} else {1.0})
+    }
     // The 256 unit board in 36 points, the same size as in VNBot.
     let k=0.1406f32
     let x=r[3];let y=r[4];let u=r[5];let v=r[6];let width=r[2]
@@ -161,21 +164,39 @@ priv fn trace(mut c:ui.canvas.Ctx,r:[f32;7],p:Pose) {
     c.line(ui.canvas.Pt.new(18.0+(x-128.0)*k,18.0+(y-128.0)*k),ui.canvas.Pt.new(18.0+(u-128.0)*k,18.0+(v-128.0)*k),ui.canvas.StrokeStyle {ink,width:width*k,caps:if part==6.0 {0} else {1}})
 }
 
-priv fn portrait(mut c:ui.canvas.Ctx,kind:u64,p:Pose) {
-    if kind==0 {for i in 0..NON.len() {trace(mut c,NON[i],p)}}
-    else if kind==1 {for i in 0..CHUNG.len() {trace(mut c,CHUNG[i],p)}}
-    else if kind==2 {for i in 0..AODAI.len() {trace(mut c,AODAI[i],p)}}
-    else if kind==3 {for i in 0..RAN.len() {trace(mut c,RAN[i],p)}}
-    else if kind==4 {for i in 0..SEN.len() {trace(mut c,SEN[i],p)}}
-    else if kind==5 {for i in 0..SUONG.len() {trace(mut c,SUONG[i],p)}}
-    else if kind==6 {for i in 0..LONGDEN.len() {trace(mut c,LONGDEN[i],p)}}
-    else if kind==7 {for i in 0..TRE.len() {trace(mut c,TRE[i],p)}}
+priv fn tone(rgb:[u8;3],k:f32)->ui.Color {
+    ui.Color.srgb((rgb[0].to_f32()*k+0.5).to_u8(),(rgb[1].to_f32()*k+0.5).to_u8(),(rgb[2].to_f32()*k+0.5).to_u8(),1.0)
+}
+
+// A bot's own colour as the server stores it, or the mascot's usual one.
+priv fn bot_rgb(bot:std.json.Value,key:str,usual:[u8;3])->[u8;3] {
+    let n=get(bot,key).as_u64() ?? return usual
+    [(n/65536%256).to_u8(),(n/256%256).to_u8(),(n%256).to_u8()]
+}
+
+priv fn portrait(mut c:ui.canvas.Ctx,kind:u64,p:Pose,body:[u8;3]) {
+    let inks=[tone(body,1.0),tone(body,0.86),tone(body,0.84)]
+    if kind==0 {for i in 0..NON.len() {trace(mut c,NON[i],p,inks)}}
+    else if kind==1 {for i in 0..CHUNG.len() {trace(mut c,CHUNG[i],p,inks)}}
+    else if kind==2 {for i in 0..AODAI.len() {trace(mut c,AODAI[i],p,inks)}}
+    else if kind==3 {for i in 0..RAN.len() {trace(mut c,RAN[i],p,inks)}}
+    else if kind==4 {for i in 0..SEN.len() {trace(mut c,SEN[i],p,inks)}}
+    else if kind==5 {for i in 0..SUONG.len() {trace(mut c,SUONG[i],p,inks)}}
+    else if kind==6 {for i in 0..LONGDEN.len() {trace(mut c,LONGDEN[i],p,inks)}}
+    else if kind==7 {for i in 0..TRE.len() {trace(mut c,TRE[i],p,inks)}}
 }
 
 priv fn face(mut v:ui.View<Msg>,index:u64,selected:bool,s:State) {
+    let photo=get(s.bots.at(index) ?? .Null,"photo").as_u64() ?? 0
+    if s.browser && photo>0 {
+        v.surface("photo",photo.to_u32(),.Fixed(36.0),.Fixed(36.0))
+        return
+    }
     let i=v.decl.canvases.len()
     let r=if i<s.faces.boxes.len() {s.faces.boxes[i]} else {ui.Rect.zero()}
-    let kind=index%8
+    let bot=s.bots.at(index) ?? .Null
+    let kind=(get(bot,"mascot").as_u64() ?? index)%8
+    let tint=bot_rgb(bot,"tint",MASCOT_BODY[kind])
     let pose=expression(s,kind,selected,r)
-    v.canvas_static("face",ui.Size {w:36.0,h:36.0},|mut c| {portrait(mut c,kind,pose)})
+    v.canvas_static("face",ui.Size {w:36.0,h:36.0},|mut c| {portrait(mut c,kind,pose,tint)})
 }

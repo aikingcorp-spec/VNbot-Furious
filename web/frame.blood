@@ -11,7 +11,7 @@ struct Browser {
 pub fn open_surface(width: f32, height: f32, reduced: bool) -> u64 {
     std.hot.box_new<Browser>(Browser {
         width,height,
-        model: State {signed:true,demo:true,reduced}
+        model: State {reduced,browser:true}
         surface: ui.web.Surface.open<Msg>(width, height, reduced)
     })
 }
@@ -36,6 +36,8 @@ pub fn step_surface(
     if reduced!=s.model.reduced || (!hidden && !reduced && (kind==3 || ms>=s.model.faces.next)) {s.surface.win.invalidate()}
     if reduced!=s.model.reduced {s.surface.win.prefer(if reduced {.Reduced} else {.Full})}
     s.model.reduced=reduced
+    let previous_dark=s.model.dark
+    let previous_en=s.model.en
     let h = s.surface.step_with(mut s.model, now_ns, kind, mods, a, b, draw, on)
     if !s.model.pending.is_empty() {
         let next=std.mem.take(mut s.model.pending)
@@ -43,12 +45,27 @@ pub fn step_surface(
         s.surface.win.invalidate()
         h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
     }
+    if !s.model.demo && (previous_dark!=s.model.dark || previous_en!=s.model.en) {
+        let body="{\"dark\":${s.model.dark},\"en\":${s.model.en}}"
+        s.model.out.push(Request {key:"${s.model.generation}/pref-device",path:"local:appearance",body,space:""})
+    }
+    if s.model.scroll==3 {s.follow=true;s.model.scroll=0}
     if s.follow && !s.model.bot.is_empty() {
         s.follow=false
         let x=s.width*0.7
         let y=s.height*0.5
         s.surface.win.input_with(mut s.model,.Wheel {x,y,dy:1000000.0},draw,on)
         h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
+    }
+    if !s.model.bot.is_empty() {
+        let bottom=if s.surface.win.scroll_range(s.width*0.7,s.height*0.5) is .Some(range) {range.most} else {0.0f32}
+        let offset=s.surface.win.scroll_of(ui.key("window").child("root").child("chat").child("history"))
+        let above=bottom-offset>(if s.model.above {48.0f32} else {72.0f32})
+        if above!=s.model.above {
+            s.model.above=above
+            s.surface.win.invalidate()
+            h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
+        }
     }
     let delay=face_delay(s.model,s.surface.win)
     if !hidden && delay>0 {
@@ -173,7 +190,7 @@ pub fn request(handle:u64,mut out:[u8])->u32 {
     defer {std.hot.box_put<Browser>(handle,move s)}
     if s.model.out.is_empty() {return 0}
     let r=s.model.out[0]
-    let data="${r.key}\n${r.path}\n${r.body}"
+    let data="${r.key}\n${r.path}\n${r.body}\n${r.space}"
     if data.len()<=out.len() {
         let bytes=std.bytes.of_str(data)
         for i in 0..data.len() {out[i]=bytes.view_of()[i]}
@@ -188,17 +205,28 @@ pub fn response(handle:u64,data:[u8])->bool {
     defer {std.hot.box_put<Browser>(handle,move s)}
     let raw=std.bytes.to_str(data) ?? {return false}
     let parts=raw.split("\n")
-    if parts.len()!=2 {return false}
+    if parts.len()!=3 {return false}
+    if parts[0]=="start" {
+        let startup=std.json.Value.parse(parts[2]) ?? .Null
+        s.model.origin=field(startup,"origin")
+        s.model.en=get(startup,"en").as_bool() ?? false
+        s.model.dark=get(startup,"dark").as_bool() ?? false
+        s.model.checking=true
+        s.model.out.push(Request {key:"0/restore",path:"/api/auth/get-session",body:"",space:""})
+        s.surface.win.invalidate()
+        return true
+    }
+    if parts[0]=="0/list" && s.model.origin.is_empty() {s.model.demo=true;s.model.signed=true}
     let range=s.surface.win.scroll_range(s.width*0.7,s.height*0.5)
     let bottom=if range is .Some(r) {r.most} else {0.0f32}
     let offset=s.surface.win.scroll_of(ui.key("window").child("root").child("chat").child("history"))
-    let changed=update(mut s.model,Event {action:parts[0].clone(),value:parts[1].clone(),status:200})
+    let changed=update(mut s.model,Event {action:parts[0].clone(),value:parts[2].clone(),status:std.num.parse_u64(parts[1]) ?? 0})
     if changed {
         if parts[0].ends_with("/snapshot") || parts[0].ends_with("/live") {
             s.follow=s.model.scroll==1 || offset+4.0>=bottom
             s.model.scroll=0
         }
-        if parts[0]=="0/list" {let _=update(mut s.model,Event {action:"bot:shop",value:"",status:0})}
+        if s.model.demo && parts[0]=="0/list" {let _=update(mut s.model,Event {action:"bot:shop",value:"",status:0})}
         s.surface.win.invalidate()
     }
     changed
@@ -209,4 +237,11 @@ pub fn read_surface_dark(handle:u64)->bool {
     let .Some(s)=std.hot.try_box_take<Browser>(handle) else {return false}
     defer {std.hot.box_put<Browser>(handle,move s)}
     s.model.dark
+}
+
+@export("wall_ms")
+pub fn wall_ms(handle:u64,ms:i64) {
+    let .Some(s)=std.hot.try_box_take<Browser>(handle) else {return}
+    s.model.wall=ms*1000000
+    std.hot.box_put<Browser>(handle,move s)
 }

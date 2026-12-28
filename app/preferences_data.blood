@@ -1,0 +1,57 @@
+namespace bloodbot
+
+priv fn pref_path(key:str)->str {
+    match key {
+        "pref-pages" => "pages/list"
+        "pref-memory" => "memory/list"
+        "pref-apps" => "connections/list"
+        "pref-models" => "models/list"
+        "pref-rules" => "approvalRules/effective"
+        _ => ""
+    }
+}
+
+priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let section=s.prefs.section
+    let data=s.prefs.data
+    if !s.prefs.request.is_empty() {text(mut v,"wait",tr(s,"wait"),14.0,1,t.muted);return}
+    if !s.prefs.error.is_empty() {
+        v.text_box("problem",s.prefs.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
+        button(mut v,t,section,tr(s,"retry-access"),false)
+        return
+    }
+    if section=="pref-computer" {machine_view(mut v,s,t);return}
+    if section=="pref-pages" {reader_view(mut v,s,t);return}
+    if section=="pref-usage" {usage_view(mut v,s,t);return}
+    if section=="pref-rules" {approval_view(mut v,s,t);return}
+    if section=="pref-models" {model_view(mut v,s,t);return}
+    if section=="pref-memory" {memory_view(mut v,s,t);return}
+    if section=="pref-apps" {
+        let actions=v.open_row("apps",ui.Box {align:.Center,gap:8.0})
+        if s.browser {action_button(mut v,t,"pref-connect",tr(s,"pref-connect"),.Secondary,"plus")}
+        v.space()
+        icon_button(mut v,t,"pref-apps",tr(s,"pref-refresh"),"refresh-cw")
+        v.end(move actions)
+        if data.len()==0 {copy_line(mut v,"none",tr(s,"none"),t.muted);return}
+        let box=card(mut v,t,"connections")
+        for i in 0..data.len() {
+            if i>0 {card_divider(mut v,t,"line-$i")}
+            let app=data.at(i) ?? .Null
+            let state=field(app,"status")
+            let row=v.open_row("app-$i",ui.Box {align:.Center,gap:10.0,pad:ui.Insets.xy(0.0,6.0)})
+            let logo=get(app,"logoSlot").as_u64() ?? 0
+            if logo>0 {v.surface("logo",logo.to_u32(),.Fixed(26.0),.Fixed(26.0))}
+            else {icon(mut v,"blocks",t.muted,18.0)}
+            let info=v.open_col("info",ui.Box {gap:4.0})
+            copy_line(mut v,"title",field(app,"displayName"),t.ink,14.0,1)
+            copy_line(mut v,"state",tr(s,"app-$state"),t.muted,12.0)
+            v.end(move info)
+            let manageable=get(app,"manageable").as_bool() ?? !(get(app,"organization").as_bool() ?? false)
+            if s.browser && state!="connected" && manageable {
+                action_button(mut v,t,"pref-reconnect-$i",tr(s,"pref-reconnect"),.Quiet)
+            }
+            v.end(move row)
+        }
+        v.end(move box)
+    }
+}

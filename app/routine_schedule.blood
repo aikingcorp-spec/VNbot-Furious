@@ -1,0 +1,30 @@
+namespace bloodbot
+
+priv fn local_stamp(ns:i64)->str {
+    std.time.format_civil(std.time.utc(std.time.Timestamp {ns:ns+VN_OFFSET}),"%d/%m/%Y · %H:%M")
+}
+
+priv fn routine_summary(s:State,item:std.json.Value)->str {
+    let time=daily_clock(item)
+    let summary=if time.is_empty() {tr(s,"custom-job")} else {"${tr(s,"daily")} $time"}
+    if time.is_empty() {
+        time=scheduled_clock(item,"1-5")
+        if !time.is_empty() {summary="${tr(s,"week-job")} · $time"}
+    }
+    if !(get(item,"active").as_bool() ?? false) {return "$summary · ${tr(s,"paused-job")}"}
+    let next=std.time.parse_rfc3339(field(item,"nextRunAt")) ?? {return "$summary · ${tr(s,"active-job")}"}
+    let days=(next.ns+VN_OFFSET)/DAY_NS-(s.wall+VN_OFFSET)/DAY_NS
+    let date=if days==0 {tr(s,"next-today")} else if days==1 {tr(s,"next-tomorrow")} else {local_stamp(next.ns)}
+    if time.is_empty() {date=local_stamp(next.ns)}
+    "$summary · ${tr(s,"next-run")} $date"
+}
+
+priv fn schedule_editor(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let jobs=s.jobs
+    let row=segments(mut v,t,"schedule")
+    if !jobs.item.is_null() {segment(mut v,t,"job-keep",tr(s,"keep-job"),jobs.pattern=="keep")}
+    segment(mut v,t,"job-daily",tr(s,"every-day"),jobs.pattern=="daily")
+    segment(mut v,t,"job-week",tr(s,"week-job"),jobs.pattern=="week")
+    v.end(move row)
+    if jobs.pattern!="keep" {labeled_field(mut v,t,"job-clock",tr(s,"job-clock"),jobs.clock)}
+}

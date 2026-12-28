@@ -1,0 +1,163 @@
+namespace bloodbot
+
+priv fn browser_command(mut s:State,command:str,value:str) {
+    s.out.push(Request {key:"${s.generation}/$command",path:"local:$command",body:quote(value),space:s.space.clone()})
+}
+
+priv fn pinned(s:State,id:str)->bool {
+    for i in 0..s.pins.len() {if field(s.pins.at(i) ?? .Null,"messageId")==id {return true}}
+    false
+}
+
+priv fn conversation_action(mut s:State,key:str)->bool {
+    if s.bot.is_empty() {return false}
+    if key=="latest" {s.scroll=3;return true}
+    if key=="detach" {s.attachment="";s.filename="";s.nonce="";return true}
+    if key=="attach" && s.browser {browser_command(mut s,"pick","");return true}
+    if key=="cancel-reply" {s.reply="";s.nonce="";return true}
+    if key=="retry-run" && !s.failed.is_empty() {
+        rpc(mut s,"changed","threads/retry","${target(s)},\"runId\":${quote(s.failed)}")
+        return true
+    }
+    if key.starts_with("file:") {
+        let id=std.text.strip_prefix(key,"file:") ?? ""
+        rpc(mut s,"file","artifacts/get","${target(s)},\"artifactId\":${quote(id)}")
+        return true
+    }
+    if key.starts_with("copy:") {
+        browser_command(mut s,"copy",std.text.strip_prefix(key,"copy:") ?? "")
+        return true
+    }
+    if key.starts_with("link:") {
+        browser_command(mut s,"link",std.text.strip_prefix(key,"link:") ?? "")
+        return true
+    }
+    if key.starts_with("choice:") {
+        rpc(mut s,"changed","threads/answer",std.text.strip_prefix(key,"choice:") ?? "")
+        return true
+    }
+    if key.starts_with("options:") {
+        let id=std.text.strip_prefix(key,"options:") ?? ""
+        s.selected=if s.selected==id {""} else {id.clone()}
+        if !s.selected.is_empty() {s.pins=.Null;rpc(mut s,"pins","threads/pins",target(s))}
+        return true
+    }
+    if s.selected.is_empty() {return false}
+    if key=="respond" {
+        s.reply=s.selected.clone()
+        s.nonce=""
+        s.quote_text=""
+        for row in s.rows {
+            if field(row,"id")!=s.reply {continue}
+            let blocks=get(row,"blocks")
+            for i in 0..blocks.len() {
+                let value=field(blocks.at(i) ?? .Null,"text").trim()
+                if !value.is_empty() {
+                    s.quote_text=value[0..value.floor_char_boundary(std.num.min(value.len(),1000u64))].clone()
+                    break
+                }
+            }
+        }
+    } else if key=="toggle-pin" && !s.pins.is_null() {
+        let add= !pinned(s,s.selected)
+        rpc(mut s,"pinned","threads/setPin","${target(s)},\"messageId\":${quote(s.selected)},\"pinned\":$add")
+    }
+    else if key=="like" {
+        s.serial+=1
+        rpc(mut s,"changed","threads/react","${target(s)},\"messageId\":${quote(s.selected)},\"reaction\":\"👍\",\"clientNonce\":\"react-${s.now}-${s.serial}\"")
+    } else {return false}
+    s.selected=""
+    true
+}
+
+priv fn choice_label(s:State,choice:std.json.Value,approval:bool)->str {
+    let value=field(choice,"id")
+    if approval && (value=="allow" || value=="always" || value=="deny") {return tr(s,value)}
+    field(choice,"label")
+}
+
+priv fn question(mut v:ui.View<Msg>,s:State,t:Theme,row:std.json.Value,block:std.json.Value,max:f32) {
+    let run=field(row,"runId")
+    let id=field(row,"id")
+    let effect=field(block,"approvalEffectId")
+    let approval= !effect.is_empty()
+    let actions=get(block,"actions")
+    let width=std.num.min(max,512.0f32)
+    let card=v.open_col("card",ui.Box {w:.Fixed(width),gap:8.0,pad:ui.Insets.xy(16.0,14.0),style:fill(mut v,t.raised,18.0)})
+    defer {v.end(move card)}
+    if approval {text(mut v,"title",tr(s,"approval"),13.0,2,t.muted)}
+    let prompt=v.open_col("prompt",ui.Box {})
+    paragraph(mut v,field(block,"text").trim(),width-32.0,ui.Font {line_height:21.0,..ui.Font.sized(15.0,1)},t.ink)
+    v.end(move prompt)
+    if field(block,"input")=="secret" {note(mut v,"secure",tr(s,"secure"),t.muted);return}
+    let detail=field(block,"detail").trim()
+    if !detail.is_empty() {
+        let info=v.open_col("detail",ui.Box {pad:ui.Insets.xy(10.0,8.0),style:fill(mut v,t.bg,10.0)})
+        paragraph(mut v,detail,width-52.0,ui.Font {line_height:19.0,..ui.Font.sized(13.0,0)},t.muted)
+        v.end(move info)
+    }
+    let answer=field(block,"answer")
+    let active=s.waiting.contains(run) && field(block,"status")!="answered" && !(get(block,"expired").as_bool() ?? false)
+    if !active {
+        let receipt=answer.clone()
+        for i in 0..actions.len() {
+            let choice=actions.at(i) ?? .Null
+            if field(choice,"id")==answer {receipt=choice_label(s,choice,approval)}
+        }
+        if receipt.is_empty() {receipt=tr(s,if get(block,"expired").as_bool() ?? false {"ended"} else {"answered"})}
+        let done=v.open_row("receipt",ui.Box {align:.Center,gap:6.0})
+        icon(mut v,"check",t.accent,16.0)
+        text(mut v,"label",elide(mut v,receipt,width-54.0,14.0,1),14.0,1,t.accent)
+        v.end(move done)
+        return
+    }
+    let args="${target(s)},\"messageId\":${quote(id)},\"runId\":${quote(run)}"
+    if approval {args.push(",\"approvalEffectId\":${quote(effect)}")}
+    let used=0.0f32
+    for i in 0..actions.len() {used+=measure(mut v,choice_label(s,actions.at(i) ?? .Null,approval),ui.Font.sized(13.0,1))+25.0}
+    let inline=approval && used<=width-32.0
+    let options=if inline {v.open_row("choices",ui.Box {gap:6.0})} else {v.open_col("choices",ui.Box {gap:4.0})}
+    for i in 0..actions.len() {
+        let action=actions.at(i) ?? .Null
+        let key="choice:$args,\"answer\":${quote(field(action,"id"))}"
+        let label=choice_label(s,action,approval)
+        if approval {card_button(mut v,t,key,label,i==0)}
+        else {
+            let opt=v.open_row_ix(i,ui.Box {align:.Center,pad:ui.Insets.xy(4.0,5.0),gap:10.0,style:v.style(ui.Style {radius:10.0,hover_bg:.Some(t.line)})})
+            v.on_click(click(key,label))
+            let badge=v.open_row("badge",ui.Box {w:.Fixed(26.0),h:.Fixed(26.0),align:.Center,justify:.Center,style:fill(mut v,t.bg,8.0)})
+            let tag=if i<4 {["A","B","C","D"][i].clone()} else {"${i+1}"}
+            text(mut v,"letter",tag,12.0,1,t.muted)
+            v.end(move badge)
+            let name=v.open_col("label",ui.Box {})
+            paragraph(mut v,label,width-80.0,ui.Font {line_height:20.0,..ui.Font.sized(14.0,0)},t.ink)
+            v.end(move name)
+            v.end(move opt)
+        }
+    }
+    v.end(move options)
+    if actions.len()==0 && !approval {
+        v.field("answer",tr(s,"answer"),s.answer,spec(mut v,t),|move x:str| {Msg {key:"answer-text",label:move x}})
+        if !s.answer.trim().is_empty() {card_button(mut v,t,"choice:$args,\"answer\":${quote(s.answer)}",tr(s,"answer"),true)}
+    }
+}
+
+priv fn file_card(mut v:ui.View<Msg>,s:State,t:Theme,block:std.json.Value,max:f32,pending:bool) {
+    let name=if pending {s.filename.clone()} else {field(block,"name")}
+    let size=if pending {s.filesize} else {get(block,"size").as_u64() ?? 0}
+    let width=std.num.min(max,if pending {measure(mut v,name,ui.Font.sized(13.0,1))+108.0} else {340.0})
+    let card=v.open_row("file-card",ui.Box {w:.Fixed(width),gap:10.0,pad:ui.Insets.xy(12.0,if pending {7.0} else {12.0}),align:.Center,style:fill(mut v,t.raised,13.0)})
+    let key=if pending {"detach"} else {"file:${field(block,"artifactId")}"}
+    v.on_click(click(key,"$name ${tr(s,if pending {"removeFile"} else {"open"})}"))
+    icon(mut v,"document",t.muted,18.0)
+    let info=v.open_col("info",ui.Box {gap:3.0})
+    text(mut v,"name",elide(mut v,name,width-96.0,13.0,1),13.0,1,t.ink)
+    if !pending {
+        let value=if size<1024 {"$size B"} else {"${(size+1023)/1024} KB"}
+        text(mut v,"size",value,12.0,0,t.muted)
+    }
+    v.end(move info)
+    if pending {icon(mut v,"x",t.ink,15.0)}
+    else {text(mut v,"open",tr(s,"open"),13.0,1,t.accent)}
+    v.end(move card)
+}

@@ -1,3 +1,4 @@
+import {checkTranscript} from "./rich.mjs"
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -21,7 +22,7 @@ const external=[]
 page.on("request",r=>{if(!r.url().startsWith(url))external.push(r.url())})
 page.on('pageerror',e=>console.log(e.message))
 page.on('console',m=>console.log(m.text().slice(0,450)))
-await page.goto(url)
+await page.goto(url+'?demo')
 page.setDefaultTimeout(4500)
 const input=page.locator('input')
 const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
@@ -167,7 +168,7 @@ assert(runs.count>0)
 assert.deepEqual(runs.errors,[])
 await page.unrouteAll()
 await page.setViewportSize({width:1280,height:800})
-await page.goto(url+'?bench=200')
+await page.goto(url+'?demo&bench=200')
 await input.waitFor()
 const metrics = await page.evaluate(async()=>{
   const frame=()=>new Promise(requestAnimationFrame)
@@ -203,4 +204,5 @@ console.log('200',metrics)
 assert(metrics.message && metrics.scrolled && metrics.paints>60)
 assert.deepEqual(external,[])
 await shot('history')
+await checkTranscript(browser,url)
 } finally {await browser.close();server.close()}

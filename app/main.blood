@@ -15,7 +15,31 @@ priv struct Msg { key: str, label: str = "" }
 priv fn click(key: str, label: str) -> Msg { Msg { key: key.clone(), label: label.clone() } }
 priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     s.faces.active=s.now/1000000
+    if m.key.starts_with("tool-edit:") {
+        s.questions.values.insert(std.text.strip_prefix(m.key,"tool-edit:") ?? "",m.label.clone())
+        return move c
+    }
+    if m.key.starts_with("lib-field-") {
+        for i in 0..s.library.schema.len() {
+            if m.key=="lib-field-$i" {s.library.schema[i].name=m.label.clone()}
+        }
+        return move c
+    }
+    if m.key.starts_with("lib-line:") {record_input(mut s.library,m.key,m.label);return move c}
     match m.key {
+        "pref-memory-content" => s.prefs.editor.content=m.label.clone()
+        "pref-site" => s.prefs.site=m.label.clone()
+        "pref-search" => s.prefs.filter=m.label.clone()
+        "lib-query" => s.library.query=m.label.clone()
+        "lib-title" => s.library.title=m.label.clone()
+        "job-name" => s.jobs.name=m.label.clone()
+        "job-prompt" => s.jobs.prompt=m.label.clone()
+        "job-clock" => s.jobs.clock=m.label.clone()
+        "event-title" => s.agenda.title=m.label.clone()
+        "event-date" => s.agenda.date=m.label.clone()
+        "event-notes" => s.agenda.notes=m.label.clone()
+        "event-time" => s.agenda.time=m.label.clone()
+        "answer-text" => s.answer=m.label.clone()
         "query" => s.query=m.label.clone()
         "new-name" => s.new_name=m.label.clone()
         "draft" => s.draft=m.label.clone()
@@ -29,15 +53,22 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 
 priv struct Draft { text:str="", nonce:str="", request:str="" }
 priv struct State {
+    questions:Questions=Questions {}
+    options:std.json.Value=.Null, above:bool=false, terminal:str="", filesize:u64=0, pins:std.json.Value=.Null, quote_text:str="", selected:str="", reply:str="", attachment:str="", filename:str="", failed:str="", activity:str="", answer:str=""
+    waiting:Set<str>=Set.new()
     faces:Faces=Faces {}
     day:u64=42
+    wall:i64=0, agenda:Agenda=Agenda {}
+    jobs:Routines=Routines {}
+    library:Library=Library {}
+    prefs:Preferences=Preferences {}
     page:str="chat", panel:str="", collapsed:bool=false, query:str="", new_name:str=""
-    demo:bool=false, reduced:bool=false, en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
+    browser:bool=false, account:str="", group:bool=false, demo:bool=false, reduced:bool=false, en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
     origin:str="", server_input:str="", email:str="", password:str="", code:bool=false, access:Access=Access {}
     generation:u64=0, now:u64=0, retry_at:u64=0, serial:u64=0
     pending:Vec<Event>=[], out:Vec<Request>=[], error:str=""
     space:str="", bots:std.json.Value=.Null, bot:str="", title:str=""
-    cursor:i64=-1, older:str="", rows:Vec<std.json.Value>=[], scroll:u8=0
+    read_seq:i64=-1, cursor:i64=-1, older:str="", rows:Vec<std.json.Value>=[], scroll:u8=0
     replies:Vec<LiveReply>=[], busy:bool=false, connected:bool=false
     drafts:Map<str,Draft>=Map.new(), draft:str="", nonce:str="", sent_payload:str="", sending:bool=false
 }
