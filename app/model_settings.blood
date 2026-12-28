@@ -1,0 +1,60 @@
+namespace bloodbot
+
+priv fn connected_model(row:std.json.Value)->bool {
+    field(row,"protocol")!="decisions" && (get(row,"credentialIds").len()>0 || (get(row,"managed").as_bool() ?? false))
+}
+
+priv fn model_action(mut s:State,key:str)->bool {
+    if key=="pref-model-connect" && s.browser {
+        s.out.push(Request {key:"${s.generation}/pref-browser",path:"local:link",body:quote("${s.origin}/?settings=models"),space:s.space.clone()})
+        return true
+    }
+    if key=="pref-model-menu" {s.prefs.expanded=!s.prefs.expanded;return true}
+    let data=s.prefs.data
+    for i in 0..data.len() {
+        if key!="pref-model-$i" {continue}
+        let row=data.at(i) ?? .Null
+        if !connected_model(row) {return false}
+        let choice="\"provider\":${quote(field(row,"provider"))},\"modelId\":${quote(field(row,"id"))}"
+        let ids=get(row,"credentialIds")
+        if ids.len()>0 {choice.push(",\"credentialId\":${(ids.at(0) ?? .Null).encode()}")}
+        else if !field(row,"creditOfferingId").is_empty() {choice.push(",\"creditOfferingId\":${quote(field(row,"creditOfferingId"))}")}
+        s.serial+=1
+        s.prefs.request="pref-write-${s.serial}"
+        rpc(mut s,s.prefs.request,"models/setRole","\"role\":\"main\",\"primary\":{$choice}")
+        return true
+    }
+    false
+}
+
+priv fn model_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let data=s.prefs.data
+    let primary=s.prefs.primary
+    let label=field(primary,"modelId")
+    let selected=""
+    for i in 0..data.len() {
+        let row=data.at(i) ?? .Null
+        if field(primary,"provider")==field(row,"provider") && field(primary,"modelId")==field(row,"id") {
+            label=field(row,"label")
+            selected="pref-model-$i"
+        }
+    }
+    section(mut v,t,"main",tr(s,"pref-main-model"),tr(s,"pref-model-detail"))
+    let box=card(mut v,t,"models")
+    select_row(mut v,t,"pref-model-menu",if label.is_empty() {tr(s,"pref-model-pick")} else {label.clone()},s.prefs.expanded)
+    if s.prefs.expanded {
+        let found=false
+        for i in 0..data.len() {
+            let row=data.at(i) ?? .Null
+            if !connected_model(row) {continue}
+            found=true
+            menu_item(mut v,t,"pref-model-$i",field(row,"label"),selected=="pref-model-$i")
+        }
+        if !found {copy_line(mut v,"none",tr(s,"none"),t.muted)}
+    }
+    if s.browser {
+        card_divider(mut v,t,"divider")
+        action_button(mut v,t,"pref-model-connect",tr(s,"pref-model-connect"),.Quiet,"plus")
+    }
+    v.end(move box)
+}
