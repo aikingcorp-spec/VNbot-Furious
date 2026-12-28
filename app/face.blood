@@ -1,28 +1,182 @@
 namespace bloodbot
 
-priv fn trace(mut c:ui.canvas.Ctx,r:[f32;6],lift:f32,shut:bool) {
-    let rgb=MASCOT_INK[r[0].to_u64()]
-    let ink=ui.Color.srgb(rgb[0],rgb[1],rgb[2],1.0)
-    // The artwork spans about 210 of its 256 units; this fits it in the 36 point box.
-    let k=0.172f32
-    let eye=rgb[0]==0 && rgb[1]==0
-    let y=if eye && shut {r[5]-1.0} else {r[3]}
-    c.line(ui.canvas.Pt.new(18.0+(r[2]-128.0)*k,18.0+(y-127.0)*k-lift),ui.canvas.Pt.new(18.0+(r[4]-128.0)*k,18.0+(r[5]-127.0)*k-lift),ui.canvas.StrokeStyle {ink,width:r[1]*k,caps:1})
+// Milliseconds. Canvas order follows declaration order, including the chat header.
+priv struct Faces {
+    boxes:Vec<ui.Rect>=[], bot:str="", opened:u64=0, finished:u64=0, active:u64=0
+    busy:bool=false, x:f32=-1.0, y:f32=-1.0, next:u64=0
+}
+priv struct Pose {
+    scale:f32=1.0, lift:f32=0.0, lid:f32=1.0, x:f32=0.0, y:f32=0.0
+    swing:f32=0.0, pivot_x:f32=128.0, pivot_y:f32=58.0
 }
 
-priv fn portrait(mut c:ui.canvas.Ctx,kind:u64,moving:bool,now:u64) {
-    let phase=if moving {(now%2400000000).to_f32()/2400000000.0} else {0.0f32}
-    let lift=std.f32.sin(phase*12.566)*1.0
-    let shut=phase>0.48 && phase<0.54
-    if kind==0 {
-        for i in 0..NON.len() {trace(mut c,NON[i],lift,shut)}
-    } else if kind==1 {
-        for i in 0..CHUNG.len() {trace(mut c,CHUNG[i],lift,shut)}
-    } else {
-        for i in 0..SEN.len() {trace(mut c,SEN[i],lift,shut)}
+priv fn track_faces(mut s:State,w:ui.Scene<Msg>) {
+    let ms=s.now/1000000
+    if s.faces.bot!=s.bot {
+        s.faces.bot=s.bot.clone()
+        s.faces.active=ms
+        s.faces.opened=ms
+        s.faces.finished=0
+        s.faces.busy=false
+    }
+    if s.faces.busy && !s.busy {s.faces.finished=ms}
+    s.faces.busy=s.busy
+    if s.busy {s.faces.active=ms}
+    s.faces.boxes.clear()
+    for cv in w.slab.shown.lives {
+        let r=w.slab.shown.presented[cv.node.to_u64()]
+        let outside=r.x+r.w<=0.0 || r.y+r.h<=0.0 || r.x>=w.slab.v.vw || r.y>=w.slab.v.vh
+        s.faces.boxes.push(if outside || cv.from==cv.to {ui.Rect.zero()} else {r})
     }
 }
 
-priv fn face(mut v:ui.View<Msg>,kind:u64,moving:bool,now:u64) {
-    v.canvas_static("face",ui.Size {w:36.0,h:36.0},|mut c| {portrait(mut c,kind%3,moving,now)})
+priv fn ramp(t:f32,start:f32,end:f32)->f32 {
+    let u=std.num.max(0.0f32,std.num.min(1.0f32,(t-start)/(end-start)))
+    u*u*(3.0-2.0*u)
+}
+
+priv const BLINKS: [u64;4] = [3200,8900,14200,21100]
+priv const SLEEP_MS: u64 = 45000
+
+priv fn blink(ms:u64)->f32 {
+    let t=ms%24000
+    for start in BLINKS {
+        if t>=start && t<start+160 {
+            let age=(t-start).to_f32()
+            return ramp(age,0.0,50.0)-ramp(age,70.0,160.0)
+        }
+    }
+    0.0
+}
+
+// Eight samples per breath. Wake directly at the next blink instead of polling for it.
+priv fn face_delay(s:State,w:ui.Scene<Msg>)->u64 {
+    let ms=s.now/1000000
+    if s.reduced || (!s.busy && ms-s.faces.active>=SLEEP_MS) {return 0}
+    let fast=s.busy || ms-s.faces.opened<720 || (s.faces.finished>0 && ms-s.faces.finished<1400)
+    let delay=if fast {66u64} else {600u64}
+    let visible=false
+    for i in 0..w.slab.shown.lives.len() {
+        let cv=w.slab.shown.lives[i]
+        if cv.from==cv.to {continue}
+        visible=true
+        // The last canvas in a conversation repeats its selected row.
+        let index=i
+        if !s.bot.is_empty() && i+1==w.slab.shown.lives.len() {
+            for j in 0..s.bots.len() {
+                if field(s.bots.at(j) ?? .Null,"id")==s.bot {index=j;break}
+            }
+        }
+        let t=(ms+(index%8)*1733)%24000
+        for start in BLINKS {
+            if t>=start && t<start+160 {return 33}
+            if t<start {delay=std.num.min(delay,start-t+20);break}
+        }
+    }
+    if visible {delay} else {0}
+}
+
+priv fn expression(s:State,kind:u64,selected:bool,r:ui.Rect)->Pose {
+    let p=Pose {}
+    if s.reduced || r.w<=0.0 {return p}
+    let ms=s.now/1000000
+    let clock=ms+kind*1733
+    let working=selected && s.busy
+    let age=ms-s.faces.active
+    let dx=s.faces.x-r.x-r.w/2.0
+    let dy=s.faces.y-r.y-r.h/2.0
+    let distance=std.f32.sqrt(dx*dx/82944.0+dy*dy/2025.0)
+    let watching=s.faces.x>=0.0 && distance<1.0 && age<SLEEP_MS
+    if working || watching {
+        p.swing=0.122f32*std.f32.sin((ms%1800).to_f32()*0.00349066-1.5708)
+        if kind==6 {p.pivot_y=178.0}
+        if kind==7 {p.pivot_x=146.0;p.pivot_y=76.0}
+    }
+    if working && s.replies.len()==0 {
+        let t=(ms%6000).to_f32()
+        let a=ramp(t,480.0,1440.0)
+        let b=ramp(t,2400.0,3360.0)
+        let c=ramp(t,3900.0,4920.0)
+        p.x=(if kind%2==0 {-1.0f32} else {1.0f32})*(3.0+9.0*a-4.0*b-5.0*c)
+        p.y= -6.0-6.0*a-3.0*b+8.0*c+ramp(t,5400.0,6000.0)
+        p.lid=1.0-0.2*a-0.12*b+0.22*c+0.1*ramp(t,5400.0,6000.0)
+    } else if working {
+        let period=if kind%3==0 {1200u64} else if kind%3==1 {1500u64} else {2000u64}
+        let t=(ms%period).to_f32()/period.to_f32()
+        let a=ramp(t,0.1,0.18)-ramp(t,0.18,0.26)
+        let b=ramp(t,0.56,0.64)-ramp(t,0.64,0.74)
+        p.y=10.0+3.0*a+6.0*b
+        p.lift= -0.9*a-1.4*b
+        p.lid=0.62
+    } else if age>=SLEEP_MS {
+        p.lid=0.06
+        p.y=4.0
+        return p
+    } else {
+        p.scale=1.0025+0.0025*std.f32.sin((clock%4800).to_f32()*0.001309)
+        if selected && ms-s.faces.opened<720 {
+            p.lift=10.0*std.f32.sin((ms-s.faces.opened).to_f32()*0.00436332)
+        } else if selected && s.faces.finished>0 && ms-s.faces.finished<1400 {
+            p.y=6.0*std.f32.sin((ms-s.faces.finished).to_f32()*0.002244)
+        } else if selected && !s.draft.is_empty() {p.lid=0.9}
+        if watching {
+            let gaze=(1.0-ramp(distance,0.5,1.0))/std.f32.sqrt(dx*dx+dy*dy+2916.0)
+            p.x=32.0*dx*gaze
+            p.y=p.y+24.0*dy*gaze
+        }
+    }
+    p.lid=p.lid*(1.0-0.94*blink(clock))
+    p
+}
+
+priv fn trace(mut c:ui.canvas.Ctx,r:[f32;7],p:Pose) {
+    let rgb=MASCOT_INK[r[1].to_u64()]
+    let part=r[0]
+    let ink=ui.Color.srgb(rgb[0],rgb[1],rgb[2],if part==0.0 {0.017} else {1.0})
+    // Fit the tallest sprout and its shadow in 36 points.
+    let k=0.16f32
+    let x=r[3];let y=r[4];let u=r[5];let v=r[6];let width=r[2]
+    if part==4.0 {
+        x=x-(r[4]-p.pivot_y)*p.swing
+        y=y+(r[3]-p.pivot_x)*p.swing
+        u=u-(r[6]-p.pivot_y)*p.swing
+        v=v+(r[5]-p.pivot_x)*p.swing
+    }
+    if part==5.0 {
+        let mid=(y+v)*0.5+p.y
+        width=std.num.min(12.0f32,22.0*p.lid)
+        let half=(22.0*p.lid-width)*0.5
+        let side=(12.0-width)*0.5
+        x=x+p.x-side
+        u=u+p.x+side
+        y=mid-half
+        v=mid+half
+    }
+    if part>0.0 {
+        let scale=if part==1.0 {1.0f32} else {p.scale}
+        x=128.0+(x-128.0)*scale
+        u=128.0+(u-128.0)*scale
+        y=216.0+(y-216.0)*scale-p.lift
+        v=216.0+(v-216.0)*scale-p.lift
+    }
+    c.line(ui.canvas.Pt.new(18.0+(x-128.0)*k,18.0+(y-124.0)*k),ui.canvas.Pt.new(18.0+(u-128.0)*k,18.0+(v-124.0)*k),ui.canvas.StrokeStyle {ink,width:width*k,caps:if part==6.0 {0} else {1}})
+}
+
+priv fn portrait(mut c:ui.canvas.Ctx,kind:u64,p:Pose) {
+    if kind==0 {for i in 0..NON.len() {trace(mut c,NON[i],p)}}
+    else if kind==1 {for i in 0..CHUNG.len() {trace(mut c,CHUNG[i],p)}}
+    else if kind==2 {for i in 0..AODAI.len() {trace(mut c,AODAI[i],p)}}
+    else if kind==3 {for i in 0..RAN.len() {trace(mut c,RAN[i],p)}}
+    else if kind==4 {for i in 0..SEN.len() {trace(mut c,SEN[i],p)}}
+    else if kind==5 {for i in 0..SUONG.len() {trace(mut c,SUONG[i],p)}}
+    else if kind==6 {for i in 0..LONGDEN.len() {trace(mut c,LONGDEN[i],p)}}
+    else if kind==7 {for i in 0..TRE.len() {trace(mut c,TRE[i],p)}}
+}
+
+priv fn face(mut v:ui.View<Msg>,index:u64,selected:bool,s:State) {
+    let i=v.decl.canvases.len()
+    let r=if i<s.faces.boxes.len() {s.faces.boxes[i]} else {ui.Rect.zero()}
+    let kind=index%8
+    let pose=expression(s,kind,selected,r)
+    v.canvas_static("face",ui.Size {w:36.0,h:36.0},|mut c| {portrait(mut c,kind,pose)})
 }

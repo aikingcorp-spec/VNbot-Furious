@@ -106,7 +106,7 @@ priv fn draw(s:State,mut v:ui.View<Msg>) {
                 let name=field(bot,"name")
                 let item=v.open_row_ix(i,ui.Box {h:.Fixed(t.row),align:.Center,gap:12.0,pad:ui.Insets.xy(12.0,0.0),style:v.style(ui.Style {radius:14.0,bg:.Some(if s.bot==id {t.active} else {t.raised}),hover_bg:.Some(t.active)})})
                 v.on_click(click("bot:$id",""))
-                face(mut v,i,s.busy && s.bot==id && !s.reduced,s.now)
+                face(mut v,i,s.bot==id,s)
                 let info=v.open_col("info",ui.Box {gap:4.0})
                 let line=v.open_row("line",ui.Box {align:.Center})
                 text(mut v,"name",elide(mut v,name,148.0,t.body),t.body,2,t.ink)

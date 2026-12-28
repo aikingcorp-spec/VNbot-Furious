@@ -21,7 +21,7 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool) {
     let chip=v.open_row("chip",ui.Box {w:.Hug,h:.Fixed(40.0),align:.Center,pad:ui.Insets.xy(10.0,0.0),gap:4.0,style:fill(mut v,t.raised,20.0)})
     let index=0u64
     for i in 0..s.bots.len() {if field(s.bots.at(i) ?? .Null,"id")==s.bot {index=i}}
-    face(mut v,index,s.busy && !s.reduced,s.now)
+    face(mut v,index,true,s)
     text(mut v,"title",elide(mut v,s.title,if wide {208.0} else {std.num.max(45.0,width-284.0)},t.body),t.body,2,t.ink)
     v.end(move chip)
     v.space()

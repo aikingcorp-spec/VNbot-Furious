@@ -239,11 +239,11 @@ export async function openWindow(bytes, width, height, reduced) {
     },
     // Returns the stepped frame snapshot. Borrowed `Uint8Array` plane views are invalidated
     // (or detached if Wasm linear memory grows) on the next `step()`, `edit()`, or `close()`.
-    step(now, kind = 0, mods = 0, a = 0, b = 0) {
+    step(now, kind = 0, mods = 0, a = 0, b = 0, reduced = false, hidden = false) {
       const nowNs = msToNs(now)
       return guard(() => {
         const ok = e.step_surface(
-          handle, nowNs, kind, mods, a, b, headerPtr, HEADER_WORDS,
+          handle, nowNs, kind, mods, a, b, reduced, hidden, headerPtr, HEADER_WORDS,
         )
         if (!ok) throw Error('Surface rejected frame')
         const hv = new DataView(e.memory.buffer, headerPtr, HEADER_BYTES)
