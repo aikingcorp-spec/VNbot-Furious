@@ -1,0 +1,39 @@
+namespace bloodbot
+
+priv fn failure(s:State,status:u64)->str {
+    tr(s,if status==0 {"offline"} else if status>=500 {"down"} else {"retry"})
+}
+
+priv fn tr(s:State,key:str)->str {
+    match key {
+        "invalid" => if s.en {"Use https:// or a local address."} else {"Dùng https:// hoặc địa chỉ trên máy của bạn."}
+        "expired" => if s.en {"Your session expired. Sign in again."} else {"Phiên đã hết hạn. Bạn đăng nhập lại nhé."}
+        "offline" => if s.en {"Can't connect. Check your network and server."} else {"Không kết nối được. Bạn kiểm tra mạng và máy chủ nhé."}
+        "down" => if s.en {"Server unavailable. Check that it is running."} else {"Máy chủ chưa trả lời. Bạn kiểm tra xem máy chủ đã bật chưa nhé."}
+        "retry" => if s.en {"Request failed. Please try again."} else {"Chưa thực hiện được. Bạn thử lại nhé."}
+        "unsure" => if s.en {"Delivery unconfirmed. Retry the same message."} else {"Chưa rõ tin đã gửi chưa. Bạn gửi lại nguyên tin nhé."}
+        "unsupported" => if s.en {"No supported sign-in method. Choose another server."} else {"Không có cách đăng nhập phù hợp. Bạn chọn máy chủ khác nhé."}
+        "wrong" => if s.en {"Check your email, password or code and try again."} else {"Bạn kiểm tra lại email, mật khẩu hoặc mã rồi thử lại nhé."}
+        "address" => if s.en {"Enter your email address."} else {"Bạn nhập địa chỉ email nhé."}
+        "missing" => if s.en {"Enter your password or code."} else {"Bạn nhập mật khẩu hoặc mã nhé."}
+        "use-server" => if s.en {"Connect"} else {"Kết nối"}
+        "server" => if s.en {"Server address"} else {"Địa chỉ máy chủ"}
+        "change-server" => if s.en {"Change server"} else {"Đổi máy chủ"}
+        "theme" => if s.dark {if s.en {"Light"} else {"Màu sáng"}} else {if s.en {"Dark"} else {"Màu tối"}}
+        "password" => if s.en {"Password"} else {"Mật khẩu"}
+        "otp" => if s.en {"Code from your email"} else {"Mã trong email"}
+        "signin" => if s.en {"Sign in"} else {"Đăng nhập"}
+        "email-code" => if s.en {"Email me a code"} else {"Gửi mã qua email"}
+        "change-email" => if s.en {"Change email"} else {"Đổi email"}
+        "wait" => if s.en {"Connecting…"} else {"Đang kết nối…"}
+        "retry-access" => if s.en {"Try again"} else {"Thử lại"}
+        "back" => if s.en {"Bots"} else {"Bot"}
+        "empty" => if s.en {"No bots yet"} else {"Bạn chưa có bot nào"}
+        "older" => if s.en {"Earlier messages"} else {"Tin nhắn trước"}
+        "draft" => if s.en {"Write a message"} else {"Nhập tin nhắn"}
+        "send" => if s.en {"Send"} else {"Gửi"}
+        "stop" => if s.en {"Stop"} else {"Dừng"}
+        "sending" => if s.en {"Sending…"} else {"Đang gửi…"}
+        _ => ""
+    }
+}

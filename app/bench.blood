@@ -1,0 +1,17 @@
+namespace bloodbot
+
+pub fn bench_history(mut b:std.perf.Bencher)->u64 {
+    let json="{\"messages\":["
+    for i in 0..200u64 {
+        if i>0 {json.push(",")}
+        json.push("{\"id\":\"$i\",\"role\":\"bot\",\"blocks\":[{\"kind\":\"text\",\"text\":\"sample $i\"}]}")
+    }
+    json.push("]}")
+    let count=0u64
+    while b.step() {
+        let s=State {}
+        apply_page(mut s,std.json.Value.parse(json) ?? .Null,false)
+        count+=s.rows.len()
+    }
+    count
+}
