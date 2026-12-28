@@ -926,7 +926,9 @@ export async function start(opts = {}) {
     queueMicrotask(() => { queued = false; send() })
   }
   const params = new URLSearchParams(location.search)
-  const request = params.has('demo')
+  // GitHub Pages has no VNBot server behind it, so the public page opens the sample chats.
+  const sample = params.has('demo') || location.hostname.endsWith('.github.io')
+  const request = sample
     ? demo((key,json)=>reply(key,{json},200),params.get('bench')==='200'?200:2)
     : transport(reply)
   if (!params.has("demo")) {
