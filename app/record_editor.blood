@@ -42,7 +42,7 @@ priv fn record_editor(mut v:ui.View<Msg>,s:State,t:Theme) {
             menu_item(mut v,t,"lib-pick:$j",field(opt,"label"),form.cells[i].text==id || form.cells[i].items.contains(id))
         }
         if !(get(col,"required").as_bool() ?? false) {action_button(mut v,t,"lib-clear",tr(s,"clear-option"),.Quiet)}
-        action_button(mut v,t,"lib-apply",tr(s,"back"),.Secondary)
+        action_button(mut v,t,"lib-apply",tr(s,"data-back"),.Secondary)
         return
     }
     for i in 0..cols.len() {

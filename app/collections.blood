@@ -124,7 +124,7 @@ priv fn library_action(mut s:State,key:str,e:Event)->bool {
 priv fn library_view(mut v:ui.View<Msg>,s:State,t:Theme) {
     let lib=s.library
     let page=v.open_scroll("library",ui.Box {h:.Fill,gap:10.0,pad:ui.Insets.all(14.0)})
-    title_bar(mut v,t,if lib.list.is_null() {tr(s,"collections")} else {field(lib.list,"name")},if lib.list.is_null() {""} else {"collections"},tr(s,"back"))
+    title_bar(mut v,t,if lib.list.is_null() {tr(s,"collections")} else {field(lib.list,"name")},if lib.list.is_null() {""} else {"collections"},tr(s,"data-back"))
     inline_error(mut v,s,t,lib.error,"")
     let primary=column(lib.list,true)
     let editable=field(lib.list,"kind")!="calendar" && get(lib.list,"archivedAt").is_null()

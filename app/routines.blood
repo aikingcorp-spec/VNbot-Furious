@@ -108,7 +108,7 @@ priv fn routine_action(mut s:State,key:str,e:Event)->bool {
 priv fn routine_view(mut v:ui.View<Msg>,s:State,t:Theme) {
     let jobs=s.jobs
     let page=v.open_scroll("jobs",ui.Box {h:.Fill,gap:12.0,pad:ui.Insets.all(14.0)})
-    title_bar(mut v,t,tr(s,"jobs"),if jobs.bot.is_empty() {"calendar"} else if jobs.item.is_null() && !jobs.editing {"jobs"} else {"job-list"},tr(s,"back"))
+    title_bar(mut v,t,tr(s,"jobs"),if jobs.bot.is_empty() {"calendar"} else if jobs.item.is_null() && !jobs.editing {"jobs"} else {"job-list"},tr(s,"data-back"))
     inline_error(mut v,s,t,jobs.error,"")
     if !jobs.request.is_empty() {copy_line(mut v,"wait",tr(s,"wait"),t.muted)}
     else if jobs.bot.is_empty() {

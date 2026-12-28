@@ -30,15 +30,7 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     }
     if key=="pref-device" {s.prefs.error=tr(s,"pref-storage");return true}
     if s.page!="settings" {return false}
-    if s.browser && key.starts_with("pref-open-") && s.prefs.section=="pref-pages" {
-        let pages=get(s.prefs.data,"items")
-        for i in 0..pages.len() {
-            if key!="pref-open-$i" {continue}
-            let id=field(pages.at(i) ?? .Null,"id")
-            s.out.push(Request {key:"${s.generation}/pref-open",path:"local:page",body:quote(id),space:s.space.clone()})
-            return true
-        }
-    }
+    if s.browser && s.prefs.section=="pref-pages" && reader_action(mut s,key) {return true}
     if key=="pref-computer" && !s.bot.is_empty() && !s.group {
         s.prefs.section=key.clone()
         s.prefs.data=.Null

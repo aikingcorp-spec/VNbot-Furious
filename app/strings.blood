@@ -55,6 +55,14 @@ priv fn tr(s:State,key:str)->str {
         "week-job" => if s.en {"Mon–Fri"} else {"Thứ 2–6"}
         "job-help" => if s.en {"Check the bot connection and try again."} else {"Kiểm tra kết nối của bot rồi thử lại."}
         "job-delete" => if s.en {"Delete this routine and stop future runs?"} else {"Xoá quy trình này và dừng các lần chạy tiếp theo?"}
+        "page-space" => if s.en {"Everyone in the Space"} else {"Cả không gian"}
+        "page-private" => if s.en {"Private"} else {"Riêng tư"}
+        "page-people" => if s.en {"Invited people"} else {"Chỉ người được mời"}
+        "page-link" => if s.en {"Anyone with the link"} else {"Ai có đường dẫn cũng xem được"}
+        "page-open" => if s.en {"Open page"} else {"Mở trang"}
+        "page-next" => if s.en {"Next"} else {"Xem tiếp"}
+        "page-updated" => if s.en {"Updated"} else {"Cập nhật"}
+        "data-back" => if s.en {"Back"} else {"Quay lại"}
         "lib-title" => if s.en {"Enter a title"} else {"Nhập tiêu đề"}
         "lib-new" => if s.en {"Add record"} else {"Thêm bản ghi"}
         "lib-delete" => if s.en {"Delete this record?"} else {"Xoá bản ghi này?"}

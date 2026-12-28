@@ -56,3 +56,15 @@ test "weekday edits submit the new schedule without changing activation" {
     assert ((get(data,"crons").at(0) ?? .Null).as_str() ?? "") == "30 09 * * 1-5"
     assert get(data,"active").is_null()
 }
+
+test "page preview reads in the selected Space and only opens after a separate click" {
+    let s=State {signed:true,browser:true,page:"settings",space:"space-a"}
+    s.prefs.section="pref-pages"
+    s.prefs.data=std.json.Value.parse(r#"{"items":[{"id":"report","title":"Summary"}]}"#)?
+    assert update(mut s,Event {action:"pref-preview-0",status:0,value:""})
+    assert s.out[0].path=="/rpc/pages/get" && s.out[0].space=="space-a"
+    assert update(mut s,Event {action:s.out[0].key.clone(),status:200,value:r#"{"json":{"id":"report","visibility":"private"}}"#})
+    assert s.out.len()==1
+    assert update(mut s,Event {action:"pref-reader-open",status:0,value:""})
+    assert s.out[1].path=="local:page" && s.out[1].space=="space-a"
+}
