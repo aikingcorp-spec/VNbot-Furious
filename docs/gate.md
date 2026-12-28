@@ -34,10 +34,11 @@ làm dừng luồng. Bên gửi có thể giữ kết nối mở nên cần đ�
 
 ## Phạm vi kiểm chứng
 
-Chưa có kết quả xác nhận chứng minh. Rattle được yêu cầu kiểm tra an toàn
-bộ nhớ, kể cả giới hạn vùng đệm, và `#![never_panics]` cho mã chương trình.
-Hợp đồng của `inspect` yêu cầu lát byte trả về bằng nội dung đầu vào.
-Hợp đồng này không bao gồm phần độ dài hay các lệnh đọc và ghi hệ thống.
+Rattle kiểm tra giới hạn truy cập bộ nhớ và yêu cầu không gây panic
+(`#![never_panics]`). Hợp đồng của `inspect` yêu cầu cả bốn byte độ dài
+và nội dung trả về bằng từng byte đầu vào, bất kể kết quả phân loại.
+Phạm vi này kết thúc tại dữ liệu chuyển cho hàm ghi. Các lệnh đọc và ghi
+hệ thống không có hợp đồng mô tả toàn bộ luồng.
 
 Bộ thử `python3 test.py /đường/dẫn/vnbot-furious-gate` trong thư mục
 `gate` so sánh từng byte của stdout, kiểm tra mã lỗi, việc đọc tiếp và
@@ -45,7 +46,7 @@ luồng bị cắt. Quy tắc JSON, giới hạn độ sâu, xử lý Unicode v�
 nguyên vẹn từ stdin tới stdout chỉ được kiểm tra bằng ví dụ khi bộ thử chạy.
 Không có chứng minh về thời gian chạy hay khả năng chống làm cạn tài nguyên.
 
-Kết quả nếu đạt còn phụ thuộc vào bộ kiểm chứng AnTT, trình biên dịch,
+Kết quả phụ thuộc vào bộ kiểm chứng AnTT, trình biên dịch,
 thư viện, hành vi đọc ghi của Linux và đủ bộ nhớ, kể cả ngăn xếp.
 GitHub Actions dùng bản dựng cộng đồng của Rattle qua rack, giữ nguyên
 cơ chế cô lập. Không dùng thư viện JSON bên ngoài.

@@ -26,10 +26,10 @@ fn send(mut bytes: &[u8]) -> bool {
     true
 }
 
-fn inspect(frame: &[u8], large: bool) -> (u8, &[u8])
-    ensures { result.1.now ≡ frame.now }
+fn inspect<'a>(header: &'a [u8], frame: &'a [u8], large: bool) -> (u8, &'a [u8], &'a [u8])
+    ensures { result.1.now ≡ header.now × result.2.now ≡ frame.now }
 {
-    (if large { 1 } else { json::check(frame) }, frame)
+    (if large { 1 } else { json::check(frame) }, header, frame)
 }
 
 #[unconfined]
@@ -49,9 +49,9 @@ fn main() -> u8 {
             None => return 1,
         };
         if !fill(frame) { return 0; }
-        let (reason, payload) = inspect(frame, large);
+        let (reason, prefix, payload) = inspect(&header, frame, large);
         if reason == 0 {
-            if !send(&header) || !send(payload) { return 1; }
+            if !send(prefix) || !send(payload) { return 1; }
         } else if !send(&[0, 0, 0, 0, reason]) { return 1; }
     }
 }
