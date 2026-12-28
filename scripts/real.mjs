@@ -1,4 +1,5 @@
 // Run with tsx from an isolated VNBot checkout after migrating a disposable database.
+import {checkPages} from "./real-pages.mjs"
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { resolve, extname } from 'node:path'
@@ -56,6 +57,7 @@ try {
  await click('Đăng nhập')
  await page.getByRole('button',{name:/Helper/}).first().waitFor()
  await shot('roster')
+ await checkPages({page,click,type,shot})
  await click(/Helper/)
  const send=async text=>{
    await type(0,text)
