@@ -1,6 +1,6 @@
-# Furious
+# VNBot Furious
 
-**Furious** là app VNBot siêu nhẹ, viết bằng [Blood](https://blood-lang.org/). **Bản thử nghiệm:** Blood còn rất mới, đừng dùng cho việc quan trọng. Hãy đăng nhập bằng tài khoản thử.
+**VNBot Furious** là app VNBot siêu nhẹ, viết bằng [Blood](https://blood-lang.org/). **Bản thử nghiệm:** Blood còn rất mới, đừng dùng cho việc quan trọng. Hãy đăng nhập bằng tài khoản thử.
 
 [English](README.en.md)
 
