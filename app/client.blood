@@ -220,7 +220,7 @@ priv fn update(mut s:State,e:Event)->bool {
         return false
     }
     if action=="send" {
-        if s.sending || s.busy || (s.draft.trim().is_empty() && s.attachment.is_empty()) || s.bot.is_empty() {return false}
+        if s.sending || (s.busy && s.demo) || (s.draft.trim().is_empty() && s.attachment.is_empty()) || s.bot.is_empty() {return false}
         s.sending=true
         s.error=""
         s.scroll=1

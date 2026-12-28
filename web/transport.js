@@ -1,6 +1,8 @@
 import {messageSurfaces} from "./content.js"
 import {portraits} from './portraits.js'
 import {pickFile, encodeFile, openFile} from "./files.js"
+import {colours} from './colours.js'
+import {stamp} from './stamp.js'
 export async function events(body, receive, touch) {
   let rest = ''
   for await (const chunk of body.pipeThrough(new TextDecoderStream('utf-8',{fatal:true}))) {
@@ -33,6 +35,12 @@ export function transport(reply) {
     event.preventDefault()
     upload(file,epoch)
   }
+  let measured
+  function resized() {
+    clearTimeout(measured)
+    measured = setTimeout(()=>{content.remeasure();if (chat) online()},400)
+  }
+  window.addEventListener('resize',resized)
   window.addEventListener('paste',paste)
   let retry, epoch = -1, user = '', closed = false
   const abort = () => { for (const c of active) c.abort() }
@@ -97,7 +105,7 @@ export function transport(reply) {
           const at = new Date(row.createdAt)
           if (!Number.isFinite(at.getTime())) continue
           if (at-previous > 300000 || at.toDateString()!==new Date(previous).toDateString())
-            row.stamp=at.toLocaleString(navigator.language.startsWith('en')?'en-US':'vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+            row.stamp=stamp(at)
           previous = at
         }
       }
@@ -105,6 +113,7 @@ export function transport(reply) {
         const current = data.json.current
         current.bots = [...current.bots,...current.groups.map(g=>({...g,group:true}))]
           .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Date.parse(b.updatedAt)-Date.parse(a.updatedAt))
+        for (const bot of current.bots) Object.assign(bot,colours(bot))
         photos.list(current.bots)
         for (const bot of current.bots) {
           const shape = /::shape_(\d+)$/.exec(bot.color)
@@ -133,6 +142,8 @@ export function transport(reply) {
     closed = true
     clearTimeout(retry)
     abort()
+    clearTimeout(measured)
+    window.removeEventListener('resize',resized)
     window.removeEventListener('paste',paste)
     window.removeEventListener('offline',abort)
     window.removeEventListener('online',online)

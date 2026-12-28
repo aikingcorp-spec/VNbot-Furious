@@ -137,5 +137,5 @@ export function messageSurfaces() {
     const entry=entries.get(id)
     if(entry)entry.node.src='data:'+file.mimeType+';base64,'+file.contentBase64
   }
-  return {clear,prepare,paint,show}
+  return {clear,prepare,paint,show,remeasure:()=>ids.clear()}
 }

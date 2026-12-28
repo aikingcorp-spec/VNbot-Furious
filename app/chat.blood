@@ -25,7 +25,8 @@ priv fn note(mut v:ui.View<Msg>,key:str,value:str,ink:ui.Color) {
 priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     let index=0u64
     for i in 0..s.bots.len() {if field(s.bots.at(i) ?? .Null,"id")==s.bot {index=i}}
-    let colors=Theme {user:bot_color(index),..t}
+    let own=s.bots.at(index) ?? .Null
+    let colors=Theme {user:tone(bot_rgb(own,"bubble",BOT_COLORS[(get(own,"mascot").as_u64() ?? index)%8]),1.0),..t}
     let inset=if wide {24.0f32} else {12.0f32}
     let max=std.num.min((width-inset*2.0)*(if wide {0.65} else {0.85}),520.0)
     let body=v.open_col("chat",ui.Box {h:.Fill,gap:8.0,pad:ui.Insets {left:inset,right:inset,top:8.0,bottom:inset}})
@@ -87,7 +88,11 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
                     v.on_click(click("file:${field(block,"artifactId")}",field(block,"name")))
                     v.surface("photo",slot.to_u32(),.Fill,.Fixed(180.0))
                     v.end(move preview)
-                } else {file_card(mut v,s,t,block,max,false)}
+                } else {
+                    let side=v.open_row("file",ui.Box {justify:if field(row,"role")=="user" {.End} else {.Start}})
+                    file_card(mut v,s,t,block,max,false)
+                    v.end(move side)
+                }
             } else if kind=="text" {
                 if s.browser && slot>0 {
                     let rich=v.open_col("rich",ui.Box {w:.Fixed(max),pad:ui.Insets.xy(16.0,10.0),style:fill(mut v,t.raised,t.radius)})
@@ -157,7 +162,7 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
         v.field("message","${hint}${s.title}",s.draft,ui.FieldSpec {style:v.style(ui.Style {font:ui.Font.sized(t.body,0),color:.Some(t.ink),bg:.Some(if s.dark {t.raised} else {t.bg}),radius:t.radius,pad:ui.Insets.xy(10.0,8.0)})},|move x:str| {Msg {key:"draft",label:move x}})
         v.on_key(.Enter,ui.Mods {},click("send",""))
         if s.busy {tool(mut v,s,colors,"stop","square")}
-        else {tool(mut v,s,colors,"send","arrow-up")}
+        if !s.busy || (!s.demo && (!s.draft.trim().is_empty() || !s.attachment.is_empty())) {tool(mut v,s,colors,"send","arrow-up")}
     }
     v.end(move composer)
     v.end(move body)

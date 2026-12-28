@@ -105,7 +105,10 @@ priv fn question(mut v:ui.View<Msg>,s:State,t:Theme,row:std.json.Value,block:std
             if field(choice,"id")==answer {receipt=choice_label(s,choice,approval)}
         }
         if receipt.is_empty() {receipt=tr(s,if get(block,"expired").as_bool() ?? false {"ended"} else {"answered"})}
-        text(mut v,"receipt",elide(mut v,"✓  $receipt",width-32.0,14.0,1),14.0,1,t.accent)
+        let done=v.open_row("receipt",ui.Box {align:.Center,gap:6.0})
+        icon(mut v,"check",t.accent,16.0)
+        text(mut v,"label",elide(mut v,receipt,width-54.0,14.0,1),14.0,1,t.accent)
+        v.end(move done)
         return
     }
     let args="${target(s)},\"messageId\":${quote(id)},\"runId\":${quote(run)}"
