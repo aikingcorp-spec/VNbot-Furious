@@ -39,7 +39,7 @@ priv fn tr(s:State,key:str)->str {
         "copy-code" => if s.en {"Copy code"} else {"Sao chép mã"}
         "copy" => if s.en {"Copy"} else {"Sao chép"}
         "retryRun" => if s.en {"Retry"} else {"Thử lại"}
-        "cancelReply" => if s.en {"Cancel reply"} else {"Hủy trả lời"}
+        "cancel-reply" => if s.en {"Cancel reply"} else {"Hủy trả lời"}
         "removeFile" => if s.en {"Remove"} else {"Bỏ tệp"}
         "signout" => if s.en {"Sign out"} else {"Đăng xuất"}
         "invalid" => if s.en {"Use https:// or a local address."} else {"Dùng https:// hoặc địa chỉ trên máy của bạn."}

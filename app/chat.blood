@@ -58,18 +58,43 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
         let id=field(row,"id")
         if !field(row,"stamp").is_empty() {note(mut v,"date-$i",field(row,"stamp"),t.muted)}
         let author=field(get(row,"author"),"name")
-        if s.group && !author.is_empty() {text(mut v,"author-$i",author,13.0,1,t.muted)}
+        if s.group {
+            let sender=v.open_row("sender-$i",ui.Box {align:.Center,gap:6.0})
+            let who=author.clone()
+            if field(row,"role")=="bot" {
+                for k in 0..s.bots.len() {
+                    let member=s.bots.at(k) ?? .Null
+                    if field(member,"id")==field(row,"botId") {face(mut v,k,false,s);who=field(member,"name");break}
+                }
+            }
+            if !who.is_empty() {text(mut v,"who",elide(mut v,who,max-48.0,13.0,1),13.0,1,t.muted)}
+            v.end(move sender)
+        }
+        if !field(row,"replyQuote").is_empty() {
+            text(mut v,"quote-$i",elide(mut v,"│ ${field(row,"replyQuote")}",max,13.0,0),13.0,0,t.muted)
+        }
         let blocks=get(row,"blocks")
         for j in 0..blocks.len() {
             let block=blocks.at(j) ?? .Null
             let kind=field(block,"kind")
             let section=v.open_col("part-$i-$j",ui.Box {gap:4.0})
+            let slot=get(block,"slot").as_u64() ?? 0
             if kind=="tool_question" {question_card(mut v,s,t,row,block,max)}
             else if kind=="ask" {question(mut v,s,t,row,block,max)}
             else if (kind=="file" || kind=="image") && s.browser {
-                file_card(mut v,s,t,block,max,false)
+                if kind=="image" && slot>0 {
+                    let preview=v.open_col("picture",ui.Box {w:.Fixed(std.num.min(max,300.0f32))})
+                    v.on_click(click("file:${field(block,"artifactId")}",field(block,"name")))
+                    v.surface("photo",slot.to_u32(),.Fill,.Fixed(180.0))
+                    v.end(move preview)
+                } else {file_card(mut v,s,t,block,max,false)}
             } else if kind=="text" {
-                bubble(mut v,colors,"msg-$i-$j",field(block,"text"),field(row,"role")=="user",max,if s.browser && !s.demo {id.clone()} else {""})
+                if s.browser && slot>0 {
+                    let rich=v.open_col("rich",ui.Box {w:.Fixed(max),pad:ui.Insets.xy(16.0,10.0),style:fill(mut v,t.raised,t.radius)})
+                    v.on_click(click("options:$id",""))
+                    v.surface("markdown",slot.to_u32(),.Fill,.Fixed((get(block,"height").as_u64() ?? 22).to_f32()))
+                    v.end(move rich)
+                } else {bubble(mut v,colors,"msg-$i-$j",field(block,"text"),field(row,"role")=="user",max,if s.browser && !s.demo {id.clone()} else {""})}
                 if !s.demo && s.browser && field(block,"text").contains("```") {
                     let pieces=field(block,"text").split("```")
                     for k in 0..pieces.len() {
@@ -80,14 +105,15 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
                             if n>1 {code.push("\n")}
                             code.push(lines[n])
                         }
-                        if !code.is_empty() {button(mut v,t,"copy:$code",tr(s,"copy-code"),false)}
+                        if !code.is_empty() {card_button(mut v,t,"copy:$code",tr(s,"copy-code"),false)}
                     }
                 }
                 if s.selected==id && !id.is_empty() {
                     let menu=v.open_row("actions",ui.Box {gap:6.0})
-                    button(mut v,t,"copy:${field(block,"text")}",tr(s,"copy"),false)
-                    control(mut v,s,t,"respond",false)
-                    control(mut v,s,t,"like",false)
+                    card_button(mut v,t,"copy:${field(block,"text")}",tr(s,"copy"),false)
+                    card_button(mut v,t,"respond",tr(s,"respond"),false)
+                    card_button(mut v,t,"like",tr(s,"like"),false)
+                    if !s.pins.is_null() {card_button(mut v,t,"toggle-pin",tr(s,if pinned(s,id) {"unpin"} else {"pin"}),false)}
                     v.end(move menu)
                 }
             }
@@ -115,7 +141,13 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
         v.end(move jump)
     }
     notice(mut v,s,t)
-    if !s.reply.is_empty() {button(mut v,t,"cancel-reply",tr(s,"cancelReply"),false)}
+    if !s.reply.is_empty() {
+        let quote=v.open_row("quote",ui.Box {gap:8.0,align:.Center,pad:ui.Insets.xy(10.0,6.0),style:fill(mut v,t.raised,12.0)})
+        text(mut v,"excerpt",elide(mut v,"│ ${s.quote_text}",width-112.0,13.0,0),13.0,0,t.muted)
+        v.space()
+        tool(mut v,s,t,"cancel-reply","x")
+        v.end(move quote)
+    }
     if !s.attachment.is_empty() {file_card(mut v,s,t,.Null,max,true)}
     let composer=v.open_row("composer",ui.Box {h:.Fixed(52.0),pad:ui.Insets.xy(8.0,0.0),style:v.style(ui.Style {bg:.Some(if s.dark {t.raised} else {t.bg}),border_w:1.0,border:.Some(t.line),radius:26.0}),gap:8.0,align:.Center})
     if s.sending {text(mut v,"wait",tr(s,"sending"),15.0,0,t.muted)}

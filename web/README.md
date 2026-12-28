@@ -14,3 +14,5 @@ The MIT-licensed browser bridge and renderer come from Blood v0.0.25
 Local changes connect RPC, keyboard and touch events, font loading and paragraph
 painting. See [the Blood license](ui/LICENSE). Be Vietnam Pro from Fontsource
 5.2.6 is distributed under [OFL 1.1](ui/fonts/LICENSE).
+
+Message text in browser surfaces is rendered with DOM text nodes. Only HTTP(S) links open a new tab. Image previews use the same authenticated artifact requests as file downloads.

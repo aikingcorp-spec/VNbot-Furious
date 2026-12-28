@@ -38,6 +38,10 @@ try {
  await post('/api/auth/sign-up/email',{name:'Tester',email,password})
  await post('/rpc/bots/create',{json:{name:'Helper'}})
  await context.clearCookies()
+ const second='second@example.test'
+ await post('/api/auth/sign-up/email',{name:'Second',email:second,password})
+ await post('/rpc/bots/create',{json:{name:'SecondBot'}})
+ await context.clearCookies()
  const page=await context.newPage()
  page.setDefaultTimeout(10000)
  page.on('response',r=>{const p=new URL(r.url()).pathname;if(!p.startsWith('/furious/'))console.log(p,r.status())})
@@ -48,6 +52,36 @@ try {
    await page.mouse.click(b.x+b.width/2,b.y+b.height/2)
  }
  const type=async(i,value)=>{await page.locator('input').nth(i).click();await page.keyboard.insertText(value)}
+ await page.addInitScript(()=>{
+   const fetchReal=window.fetch.bind(window)
+   const painted=CanvasRenderingContext2D.prototype.fillText
+   const clear=CanvasRenderingContext2D.prototype.clearRect
+   window.lastLines=[]
+   CanvasRenderingContext2D.prototype.clearRect=function(...args){
+     if(this.canvas.id==='labels')window.lastLines=[]
+     return clear.apply(this,args)
+   }
+   CanvasRenderingContext2D.prototype.fillText=function(...args){
+     if(this.canvas.id==='labels')window.lastLines.push(args[0])
+     return painted.apply(this,args)
+   }
+   window.fetch=async (...args)=>{
+     const response=await fetchReal(...args)
+     if(window.delayThread && args[0]==='/rpc/threads/get'){
+       window.delayThread=false
+       const body=await response.arrayBuffer()
+       await new Promise(resolve=>{window.releaseThread=resolve})
+       return new Response(body,{headers:response.headers,status:response.status})
+     }
+     if(window.delayList && args[0]==='/rpc/spaces/list'){
+       window.delayList=false
+       const body=await response.arrayBuffer()
+       await new Promise(resolve=>{window.releaseList=resolve})
+       return new Response(body,{headers:response.headers,status:response.status})
+     }
+     return response
+   }
+ })
  await page.goto(origin+'/furious/')
  await page.locator('input').nth(1).waitFor()
  await shot('login')
@@ -83,10 +117,13 @@ try {
  await page.setViewportSize({width:1200,height:760})
  await send('work for 30 seconds')
  await page.waitForTimeout(900)
+ await shot('working')
  const stopped=page.waitForResponse(r=>r.url().endsWith('/rpc/threads/stop'))
  await click('Dừng')
  assert.equal((await stopped).status(),200)
  await page.getByRole('button',{name:'Gửi',exact:true}).waitFor()
+ await page.waitForTimeout(500)
+ await shot('stopped')
  await send('choice buttons')
  await page.getByRole('button',{name:'Berlin'}).waitFor()
  await shot('question')
@@ -94,13 +131,16 @@ try {
  await click('Berlin')
  assert.equal((await answered).status(),200)
  await page.waitForTimeout(1500)
+ await shot('answered')
  const chooser=page.waitForEvent('filechooser')
  await click('Đính kèm')
  await (await chooser).setFiles({name:'sample.txt',mimeType:'text/plain',buffer:Buffer.from('sample')})
- await page.getByRole('button',{name:/sample.txt/}).waitFor()
+ await page.waitForTimeout(900)
  await shot('attachment')
+ await page.getByRole("button",{name:/sample/}).first().waitFor()
  await send('read the attached text')
  await page.waitForTimeout(1800)
+ await shot('file')
  await send('fetch approval card')
  await page.waitForTimeout(2000)
  await shot('approval')
@@ -108,26 +148,61 @@ try {
  await click('Cho phép một lần')
  assert.equal((await approval).status(),200)
  await page.waitForTimeout(900)
+ await shot('approved')
  await page.reload()
  await page.getByRole('button',{name:/Helper/}).first().waitFor()
  await click(/Helper/)
  await page.waitForTimeout(600)
+ await send('work for 4 seconds')
+ await page.getByRole('button',{name:'Dừng',exact:true}).waitFor()
+ await page.waitForTimeout(500)
  const resume=page.waitForResponse(r=>r.url().endsWith('/rpc/threads/subscribe') && r.status()===200)
  await context.setOffline(true)
  await page.evaluate(()=>window.dispatchEvent(new Event('offline')))
  await page.waitForTimeout(500)
  await context.setOffline(false)
  await page.evaluate(()=>window.dispatchEvent(new Event('online')))
- await resume
+ const resumed=await resume
+ assert.ok(resumed.request().postDataJSON().json.cursor>0)
+ await page.getByRole('button',{name:'Gửi',exact:true}).waitFor()
+ await page.waitForTimeout(500)
+ const final=await page.evaluate(async target=>{
+   const r=await fetch('/rpc/threads/get',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({json:{botId:target}})})
+   const rows=(await r.json()).json.messages
+   const at=rows.findIndex(m=>m.blocks.some(b=>b.text==='work for 4 seconds'))
+   return at>=0 && rows.slice(at+1).filter(m=>m.role==='bot'&&m.blocks.some(b=>b.text?.includes('done.'))).length===1
+ },resumed.request().postDataJSON().json.botId)
+ assert.equal(final,true)
+ await shot('resumed')
+ const transcript=await page.evaluate(()=>window.lastLines.slice(window.lastLines.lastIndexOf('work for 4 seconds')+1))
+ assert.equal(transcript.filter(line=>line==='done.').length,1)
  console.log('RESUMED')
- await page.waitForTimeout(1500)
+ await page.reload()
+ await page.getByRole('button',{name:/Helper/}).first().waitFor()
+ await page.evaluate(()=>{window.delayList=true;window.dispatchEvent(new Event('online'))})
+ await page.waitForFunction(()=>!!window.releaseList)
+ await page.evaluate(()=>{window.delayThread=true})
+ await click(/Helper/)
+ await page.waitForFunction(()=>!!window.releaseThread)
  await click('Cài đặt')
  await click('Đăng xuất')
  await page.locator('input').nth(1).waitFor()
  console.log('SIGNED OUT')
+ await type(0,second)
+ await type(1,password)
+ await click('Đăng nhập')
+ await page.getByRole('button',{name:/SecondBot/}).first().waitFor()
+ await page.evaluate(()=>{window.releaseThread();window.releaseList()})
+ await page.waitForTimeout(400)
+ assert.equal(await page.getByRole('button',{name:/Helper/}).count(),0)
+ await page.getByRole('button',{name:/SecondBot/}).first().waitFor()
+ assert.equal(await page.evaluate(()=>window.lastLines.some(line=>line.includes('work for 4 seconds'))),false)
+ await shot('switched')
+ console.log('SWITCHED')
 } finally {
  await browser.close()
  server.close()
  server.closeAllConnections()
  await handles.stop()
+ console.log('CLOSED')
 }

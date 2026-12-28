@@ -27,6 +27,7 @@ export function download(file) {
 export function openFile(file) {
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.mimeType)) return download(file)
   const modal=document.createElement('dialog')
+  modal.dataset.chat='true'
   const picture=document.createElement('img')
   picture.alt=file.name
   picture.src='data:'+file.mimeType+';base64,'+file.contentBase64

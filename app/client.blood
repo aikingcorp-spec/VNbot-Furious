@@ -113,6 +113,8 @@ priv fn open_chat(mut s:State,id:str,name:str) {
     s.new_name=""
     s.above=false
     s.terminal=""
+    s.pins=.Null
+    s.quote_text=""
     s.selected=""
     s.reply=""
     s.attachment=""
@@ -229,7 +231,10 @@ priv fn update(mut s:State,e:Event)->bool {
         }
         let extra=""
         if !s.attachment.is_empty() {extra.push(",\"artifactIds\":[${quote(s.attachment)}]")}
-        if !s.reply.is_empty() {extra.push(",\"replyToMessageId\":${quote(s.reply)}")}
+        if !s.reply.is_empty() {
+            extra.push(",\"replyToMessageId\":${quote(s.reply)}")
+            if !s.quote_text.is_empty() {extra.push(",\"replyQuote\":${quote(s.quote_text)}")}
+        }
         rpc(mut s,"sent","threads/send","${target(s)},\"text\":${quote(s.draft)},\"clientNonce\":${quote(s.nonce)}$extra")
         return true
     }
@@ -247,7 +252,9 @@ priv fn update(mut s:State,e:Event)->bool {
         return true
     }
     let data=get(std.json.Value.parse(e.value) ?? .Null,"json")
-    if action=="read" {rpc(mut s,"list","spaces/list","")}
+    if action=="pins" {s.pins=data.clone()}
+    else if action=="pinned" {rpc(mut s,"pins","threads/pins",target(s))}
+    else if action=="read" {rpc(mut s,"list","spaces/list","")}
     else if action=="catalog:${s.panel}" {s.options=data.clone()}
     else if action=="removed" {open_chat(mut s,"","");rpc(mut s,"list","spaces/list","")}
     else if action=="updated" {s.panel="";s.title=field(data,"name");rpc(mut s,"list","spaces/list","")}

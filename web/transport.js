@@ -1,3 +1,4 @@
+import {messageSurfaces} from "./content.js"
 import {portraits} from './portraits.js'
 import {pickFile, encodeFile, openFile} from "./files.js"
 export async function events(body, receive, touch) {
@@ -17,6 +18,7 @@ export async function events(body, receive, touch) {
 
 export function transport(reply) {
   const photos = portraits()
+  const content = messageSurfaces()
   const active = new Set()
   let chat = false
   async function upload(file,generation) {
@@ -40,7 +42,7 @@ export function transport(reply) {
   async function request(key,path,input,space) {
     const generation = Number(key.split('/')[0])
     if (closed || generation < epoch) return
-    if (generation !== epoch) { chat = path==='/rpc/threads/get'; epoch = generation; clearTimeout(retry); abort() }
+    if (generation !== epoch) { content.clear(); chat = path==='/rpc/threads/get'; epoch = generation; clearTimeout(retry); abort() }
     const controller = new AbortController()
     active.add(controller)
     const live = path.endsWith('/subscribe')
@@ -88,9 +90,14 @@ export function transport(reply) {
       if (Array.isArray(data.json?.messages)) {
         let previous = 0
         for (const row of data.json.messages) {
+          row.blocks?.forEach((block,index)=>content.prepare(row,block,index,slot=>{
+            const {botId,groupId}=input.json
+            request(generation+'/preview:'+slot,'/rpc/artifacts/get',{json:{botId,groupId,artifactId:block.artifactId}},space)
+          }))
           const at = new Date(row.createdAt)
+          if (!Number.isFinite(at.getTime())) continue
           if (at-previous > 300000 || at.toDateString()!==new Date(previous).toDateString())
-            row.stamp=at.toLocaleString(navigator.language,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+            row.stamp=at.toLocaleString(navigator.language.startsWith('en')?'en-US':'vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
           previous = at
         }
       }
@@ -107,6 +114,7 @@ export function transport(reply) {
           bot.time = new Date(bot.updatedAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})
         }
       }
+      if (key.includes('/preview:')) return content.show(Number(key.split(':')[1]),data.json)
       if (path==='/rpc/artifacts/get') return openFile(data.json)
       emit(data)
     } catch {
@@ -118,8 +126,9 @@ export function transport(reply) {
     }
     finally { clearTimeout(timeout); active.delete(controller) }
   }
-  request.paint = photos.paint
+  request.paint = slots=>{photos.paint(slots);content.paint(slots)}
   request.close = () => {
+    content.clear()
     photos.clear()
     closed = true
     clearTimeout(retry)

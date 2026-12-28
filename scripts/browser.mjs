@@ -1,3 +1,4 @@
+import {checkTranscript} from "./rich.mjs"
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -203,4 +204,5 @@ console.log('200',metrics)
 assert(metrics.message && metrics.scrolled && metrics.paints>60)
 assert.deepEqual(external,[])
 await shot('history')
+await checkTranscript(browser,url)
 } finally {await browser.close();server.close()}
