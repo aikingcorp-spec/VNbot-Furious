@@ -111,6 +111,8 @@ priv fn open_chat(mut s:State,id:str,name:str) {
     s.questions=Questions {}
     s.options=.Null
     s.new_name=""
+    s.above=false
+    s.terminal=""
     s.selected=""
     s.reply=""
     s.attachment=""
@@ -148,6 +150,7 @@ priv fn update(mut s:State,e:Event)->bool {
     let prefix="${s.generation}/"
     if e.action.contains("/") && !e.action.starts_with("copy:") && !e.action.starts_with("link:") && !e.action.starts_with("choice:") && !e.action.starts_with(prefix) {return false}
     let action=std.text.strip_prefix(e.action,prefix) ?? e.action.clone()
+    if action=="language" {s.en= !s.en;return true}
     if action=="theme" {s.dark=!s.dark;return true}
     if !s.signed {return access_action(mut s,action,prefix,e)}
     if action=="signout" {
@@ -253,6 +256,7 @@ priv fn update(mut s:State,e:Event)->bool {
     } else if action=="uploaded" {
         s.attachment=field(data,"id")
         s.filename=field(data,"name")
+        s.filesize=get(data,"size").as_u64() ?? 0
         s.nonce=""
     } else if action=="changed" {s.answer="";refresh(mut s)}
     else if action=="created" || action=="template" {
@@ -282,7 +286,8 @@ priv fn update(mut s:State,e:Event)->bool {
         let phase=field(run,"status")
         s.questions.owners=Map.new()
         s.questions.owners.insert(field(run,"id"),field(run,"userId"))
-        s.failed=if phase=="failed" && (get(run,"retryable").as_bool() ?? false) {field(run,"id")} else {""}
+        if phase=="cancelled" || phase=="failed" {s.terminal=phase.clone()} else if !phase.is_empty() {s.terminal=""}
+        s.failed=if (phase=="failed" || phase=="cancelled") && (get(run,"retryable").as_bool() ?? false) {field(run,"id")} else {""}
         s.waiting=Set.new()
         if phase=="waiting_input" {let _=s.waiting.insert(field(run,"id"))}
         let active=get(data,"activeRuns")
@@ -308,7 +313,7 @@ priv fn update(mut s:State,e:Event)->bool {
         s.filename=""
         s.busy=true
         refresh(mut s)
-    } else if action=="stopped" {refresh(mut s)}
+    } else if action=="stopped" {s.terminal="cancelled";refresh(mut s)}
     else if action=="live" {
         let kind=field(data,"type")
         let seq=get(data,"seq").as_i64() ?? -1
@@ -318,6 +323,8 @@ priv fn update(mut s:State,e:Event)->bool {
         else if kind=="run.started" {s.busy=true}
         else {
             if s.browser && !s.demo && (kind.starts_with("run.") || kind=="thread.message") {rpc(mut s,"list","spaces/list","")}
+            if kind=="run.cancelled" {s.terminal="cancelled"}
+            if kind=="run.failed" {s.terminal="failed"}
             if kind=="thread.cleared" {s.rows.clear();s.older="";s.replies.clear()}
             refresh(mut s)
         }

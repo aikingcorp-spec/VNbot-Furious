@@ -51,6 +51,16 @@ pub fn step_surface(
         s.surface.win.input_with(mut s.model,.Wheel {x,y,dy:1000000.0},draw,on)
         h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
     }
+    if !s.model.bot.is_empty() {
+        let bottom=if s.surface.win.scroll_range(s.width*0.7,s.height*0.5) is .Some(range) {range.most} else {0.0f32}
+        let offset=s.surface.win.scroll_of(ui.key("window").child("root").child("chat").child("history"))
+        let above=bottom-offset>(if s.model.above {48.0f32} else {72.0f32})
+        if above!=s.model.above {
+            s.model.above=above
+            s.surface.win.invalidate()
+            h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
+        }
+    }
     let delay=face_delay(s.model,s.surface.win)
     if !hidden && delay>0 {
         s.model.faces.next=ms+delay

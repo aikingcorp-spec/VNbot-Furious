@@ -1,16 +1,17 @@
 namespace bloodbot
 
 priv fn bubble(mut v: ui.View<Msg>, t: Theme, key: str, body: str, user: bool, max: f32, id:str="") {
-    if body.is_empty() { return }
+    let content=body.trim()
+    if content.is_empty() { return }
     let font = ui.Font {line_height:22.0, ..ui.Font.sized(t.body, ui.FACE_REGULAR)}
-    let wide = body.contains("\n")
-    let width = if wide { max } else { std.num.min(max, std.f32.ceil(measure(mut v,body,font))+32.0) }
+    let wide = content.contains("\n")
+    let width = if wide { max } else { std.num.min(max, std.f32.ceil(measure(mut v,content,font))+32.0) }
     let row = v.open_row(key, ui.Box { justify: if user { .End } else { .Start } })
     let b = v.open_col("bubble", ui.Box { w: .Fixed(width), pad: ui.Insets.xy(16.0, 10.0), style: fill(mut v, if user { t.user } else { t.raised }, t.radius) })
     if !id.is_empty() {v.on_click(click("options:$id",""))}
     if !user && (wide || body.starts_with("http") || body.starts_with("[") || body.starts_with("# ") || body.starts_with("**") || body.starts_with("- ")) {
-        formatted(mut v,t,body,width-32.0)
-    } else {paragraph(mut v,body,width-32.0,font,if user {gray(255)} else {t.ink})}
+        formatted(mut v,t,content,width-32.0)
+    } else {paragraph(mut v,content,width-32.0,font,if user {gray(255)} else {t.ink})}
     v.end(move b)
     v.end(move row)
 }
@@ -38,7 +39,6 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     v.end(move avatar)
     text(mut v,"title",elide(mut v,s.title,std.num.min(208.0,width-180.0),t.body,2),t.body,2,t.ink)
     v.end(move chip)
-    if !s.demo && s.rows.len()>8 {control(mut v,s,t,"latest",false)}
     v.space()
     if !wide {
         let balance=v.open_col("balance",ui.Box {w:.Fixed(t.control)})
@@ -56,6 +56,7 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     for i in 0..s.rows.len() {
         let row=s.rows[i]
         let id=field(row,"id")
+        if !field(row,"stamp").is_empty() {note(mut v,"date-$i",field(row,"stamp"),t.muted)}
         let author=field(get(row,"author"),"name")
         if s.group && !author.is_empty() {text(mut v,"author-$i",author,13.0,1,t.muted)}
         let blocks=get(row,"blocks")
@@ -66,7 +67,7 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
             if kind=="tool_question" {question_card(mut v,s,t,row,block,max)}
             else if kind=="ask" {question(mut v,s,t,row,block,max)}
             else if (kind=="file" || kind=="image") && s.browser {
-                button(mut v,t,"file:${field(block,"artifactId")}",field(block,"name"),false)
+                file_card(mut v,s,t,block,max,false)
             } else if kind=="text" {
                 bubble(mut v,colors,"msg-$i-$j",field(block,"text"),field(row,"role")=="user",max,if s.browser && !s.demo {id.clone()} else {""})
                 if !s.demo && s.browser && field(block,"text").contains("```") {
@@ -95,12 +96,27 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
         if s.demo && s.bot=="shop" && i==0 {note(mut v,"routine",tr(s,"note"),t.muted)}
     }
     for reply in s.replies {bubble(mut v,colors,"live-${reply.run}",reply.text,false,max)}
-    if !s.failed.is_empty() {button(mut v,t,"retry-run",tr(s,"retryRun"),false)}
-    if s.busy {text(mut v,"working",if s.activity.is_empty() {tr(s,"working")} else {s.activity.clone()},13.0,1,t.muted)}
+    if !s.terminal.is_empty() && !s.busy {
+        let status=v.open_row("terminal",ui.Box {align:.Center,gap:10.0})
+        text(mut v,"state",tr(s,s.terminal),13.0,0,t.muted)
+        if !s.failed.is_empty() {card_button(mut v,t,"retry-run",tr(s,"retryRun"),false)}
+        v.end(move status)
+    }
+    if s.busy {
+        let typing=v.open_row("typing",ui.Box {align:.Center,gap:6.0})
+        face(mut v,index,true,s)
+        text(mut v,"working",elide(mut v,if s.activity.is_empty() {tr(s,"typing")} else {s.activity.clone()},width-100.0,13.0,1),13.0,1,t.muted)
+        v.end(move typing)
+    }
     v.end(move list)
+    if s.above && !s.demo {
+        let jump=v.open_row("jump",ui.Box {justify:.Center})
+        tool(mut v,s,t,"latest","down")
+        v.end(move jump)
+    }
     notice(mut v,s,t)
     if !s.reply.is_empty() {button(mut v,t,"cancel-reply",tr(s,"cancelReply"),false)}
-    if !s.attachment.is_empty() {button(mut v,t,"detach","${tr(s,"removeFile")} · ${s.filename}",false)}
+    if !s.attachment.is_empty() {file_card(mut v,s,t,.Null,max,true)}
     let composer=v.open_row("composer",ui.Box {h:.Fixed(52.0),pad:ui.Insets.xy(8.0,0.0),style:v.style(ui.Style {bg:.Some(if s.dark {t.raised} else {t.bg}),border_w:1.0,border:.Some(t.line),radius:26.0}),gap:8.0,align:.Center})
     if s.sending {text(mut v,"wait",tr(s,"sending"),15.0,0,t.muted)}
     else {

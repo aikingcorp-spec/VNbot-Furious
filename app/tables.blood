@@ -147,7 +147,7 @@ priv fn formatted(mut v: ui.View<Msg>, t: Theme, body: str,width:f32) {
             pt = 17.0
         } else if line.starts_with("- ") { line = "•  ${line[2..line.len()]}" }
         else if line.starts_with("> ") { ink = t.muted; line = "│  ${line[2..line.len()]}" }
-        let part = v.open_col_ix(i, ui.Box { pad: ui.Insets.xy(0.0, if line.is_empty() { 4.0 } else { 2.0 }) })
+        let part = v.open_col_ix(i, ui.Box { pad: ui.Insets.xy(0.0, if line.is_empty() { 5.0 } else { 0.0 }) })
         if !code && line.starts_with("[") && line.ends_with(")") && line.contains("](") {
             let pair=line[1..line.len()-1].clone().split("](")
             if pair.len()==2 && (pair[1].starts_with("https://") || pair[1].starts_with("http://")) {

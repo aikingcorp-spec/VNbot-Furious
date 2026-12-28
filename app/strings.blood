@@ -6,6 +6,14 @@ priv fn failure(s:State,status:u64)->str {
 
 priv fn tr(s:State,key:str)->str {
     match key {
+        "approval" => if s.en {"Permission requested"} else {"Bot cần bạn cho phép"}
+        "open" => if s.en {"Open"} else {"Mở"}
+        "language" => if s.en {"Tiếng Việt"} else {"English"}
+        "cancelled" => if s.en {"Stopped"} else {"Đã dừng"}
+        "failed" => if s.en {"Couldn't finish. Try again."} else {"Chưa hoàn tất. Bạn thử lại nhé."}
+        "typing" => if s.en {"Replying…"} else {"Đang trả lời…"}
+        "pin" => if s.en {"Pin"} else {"Ghim"}
+        "unpin" => if s.en {"Unpin"} else {"Bỏ ghim"}
         "manage" => if s.en {"Manage bot"} else {"Quản lý bot"}
         "models" => if s.en {"Choose model"} else {"Chọn mô hình"}
         "rename" => if s.en {"Rename"} else {"Đổi tên"}

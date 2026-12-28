@@ -134,10 +134,10 @@ priv fn question_card(mut v:ui.View<Msg>,s:State,t:Theme,row:std.json.Value,bloc
     v.end(move panel)
 }
 priv fn card_button(mut v:ui.View<Msg>,t:Theme,key:str,label:str,solid:bool) {
-    let style=v.style(ui.Style {radius:11.0,bg:.Some(if solid {t.ink} else {t.active}),hover_bg:.Some(if solid {t.muted} else {t.line})})
-    let b=v.open_row(key,ui.Box {w:.Hug,h:.Fixed(32.0),align:.Center,pad:ui.Insets.xy(12.0,0.0),style})
+    let style=v.style(ui.Style {radius:10.0,bg:.Some(if solid {t.accent} else {t.bg}),hover_bg:.Some(if solid {t.muted} else {t.line})})
+    let b=v.open_row(key,ui.Box {w:.Hug,h:.Fixed(32.0),align:.Center,pad:ui.Insets.xy(9.0,0.0),style})
     v.on_click(click(key,label))
-    text(mut v,"title",label,14.0,1,if solid {t.bg} else {t.ink})
+    text(mut v,"title",label,13.0,1,if solid {t.bg} else {t.ink})
     v.end(move b)
 }
 

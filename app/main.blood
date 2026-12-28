@@ -35,7 +35,7 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 priv struct Draft { text:str="", nonce:str="", request:str="" }
 priv struct State {
     questions:Questions=Questions {}
-    options:std.json.Value=.Null, selected:str="", reply:str="", attachment:str="", filename:str="", failed:str="", activity:str="", answer:str=""
+    options:std.json.Value=.Null, above:bool=false, terminal:str="", filesize:u64=0, selected:str="", reply:str="", attachment:str="", filename:str="", failed:str="", activity:str="", answer:str=""
     waiting:Set<str>=Set.new()
     faces:Faces=Faces {}
     day:u64=42

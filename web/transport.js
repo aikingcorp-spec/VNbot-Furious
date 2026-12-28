@@ -85,6 +85,15 @@ export function transport(reply) {
         if (key.endsWith('/logout')) user = ''
         return emit(key.endsWith('/probe') ? data : {})
       }
+      if (Array.isArray(data.json?.messages)) {
+        let previous = 0
+        for (const row of data.json.messages) {
+          const at = new Date(row.createdAt)
+          if (at-previous > 300000 || at.toDateString()!==new Date(previous).toDateString())
+            row.stamp=at.toLocaleString(navigator.language,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
+          previous = at
+        }
+      }
       if (path==='/rpc/spaces/list') {
         const current = data.json.current
         current.bots = [...current.bots,...current.groups.map(g=>({...g,group:true}))]
