@@ -1234,40 +1234,18 @@ function paintRun(ink, r, scale) {
       ink.clip()
     }
     ink.font = (FACES[face] ?? FACES[0]).replace('{s}', String(size))
+    ink.fontKerning = "none"
+    ink.textRendering = "geometricPrecision"
     ink.textAlign = ['left', 'center', 'right'][align] ?? 'left'
     ink.fillStyle = fill
     const tx = x + (align & 3) * w / 2
     const cy = Math.round((y + h / 2) * scale) / scale
-    // Blood supplies a paragraph box. Canvas fillText only draws a single line.
-    if (h >= size * 2 && (text.includes('\n') || ink.measureText(text).width > w)) {
-      const lines = []
-      for (const paragraph of text.split('\n')) {
-        let line = ''
-        for (const word of paragraph.split(/(?<=\s)/u)) {
-          if (line && ink.measureText(line + word).width > w) {
-            lines.push(line.trimEnd())
-            line = ''
-          }
-          for (const ch of word) {
-            if (line && ink.measureText(line + ch).width > w) {
-              lines.push(line)
-              line = ''
-            }
-            line += ch
-          }
-        }
-        lines.push(line.trimEnd())
-      }
-      const step = Math.min(size * 1.35, h / lines.length)
-      lines.forEach((line,i) => ink.fillText(line,tx,cy + (i - (lines.length-1)/2)*step,w))
-      return
-    }
     if (scaleY !== 1) {
       ink.translate(0, cy)
       ink.scale(1, scaleY)
-      ink.fillText(text, tx, 0, w)
+      ink.fillText(text, tx, 0)
     } else {
-      ink.fillText(text, tx, cy, w)
+      ink.fillText(text, tx, cy)
     }
   } finally {
     ink.restore()

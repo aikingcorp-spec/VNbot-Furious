@@ -33,6 +33,10 @@ priv fn tr(s:State,key:str)->str {
         "demo" => if s.en {"Demo · Sample replies"} else {"Bản thử · Trả lời mẫu"}
         "chat" => if s.en {"Chats"} else {"Trò chuyện"}
         "calendar" => if s.en {"Calendar"} else {"Lịch"}
+        "month" => if s.en {"Month"} else {"Tháng"}
+        "december" => if s.en {"December 2026"} else {"tháng 12 năm 2026"}
+        "free" => if s.en {"No routines scheduled"} else {"Không có lịch chạy"}
+        "close" => if s.en {"Close"} else {"Đóng"}
         "collections" => if s.en {"Collections"} else {"Bộ sưu tập"}
         "collapse" => if s.en {"Collapse sidebar"} else {"Thu gọn thanh bên"}
         "expand" => if s.en {"Expand sidebar"} else {"Mở thanh bên"}
@@ -62,4 +66,9 @@ priv fn tr(s:State,key:str)->str {
         "sending" => if s.en {"Sending…"} else {"Đang gửi…"}
         _ => ""
     }
+}
+
+priv fn weekday(s:State,i:u64)->str {
+    if s.en {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i].clone()}
+    else if i==6 {"CN"} else {"Thứ ${i+2}"}
 }
