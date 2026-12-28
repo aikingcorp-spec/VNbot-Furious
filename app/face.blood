@@ -1,35 +1,25 @@
 namespace bloodbot
 
-// VNBot nón, bánh chưng and áo dài, simplified for the small canvas.
-priv fn stroke(mut c:ui.canvas.Ctx,ink:ui.Color,w:f32,x:f32,y:f32,u:f32,z:f32) {
-    c.line(ui.canvas.Pt.new(x,y),ui.canvas.Pt.new(u,z),ui.canvas.StrokeStyle {ink,width:w,caps:1})
+priv fn trace(mut c:ui.canvas.Ctx,r:[f32;6],lift:f32,shut:bool) {
+    let rgb=MASCOT_INK[r[0].to_u64()]
+    let ink=ui.Color.srgb(rgb[0],rgb[1],rgb[2],1.0)
+    // The artwork spans about 210 of its 256 units; this fits it in the 36 point box.
+    let k=0.172f32
+    let eye=rgb[0]==0 && rgb[1]==0
+    let y=if eye && shut {r[5]-1.0} else {r[3]}
+    c.line(ui.canvas.Pt.new(18.0+(r[2]-128.0)*k,18.0+(y-127.0)*k-lift),ui.canvas.Pt.new(18.0+(r[4]-128.0)*k,18.0+(r[5]-127.0)*k-lift),ui.canvas.StrokeStyle {ink,width:r[1]*k,caps:1})
 }
 
 priv fn portrait(mut c:ui.canvas.Ctx,kind:u64,moving:bool,now:u64) {
     let phase=if moving {(now%2400000000).to_f32()/2400000000.0} else {0.0f32}
-    let y=21.0f32-std.f32.sin(phase*12.566)*1.5
-    let body=if kind==0 {ui.Color.srgb(243,222,185,1.0)} else if kind==1 {ui.Color.srgb(110,154,74,1.0)} else {ui.Color.srgb(233,167,174,1.0)}
-    let gold=ui.Color.srgb(226,185,118,1.0)
-    let w=if moving {18.0f32} else {16.0f32}
-    for x in [13.0f32,23.0f32] {stroke(mut c,body,4.0,x,y+6.0,x,y+9.0)}
-    stroke(mut c,body,w,14.0,y,22.0,y)
+    let lift=std.f32.sin(phase*12.566)*1.0
+    let shut=phase>0.48 && phase<0.54
     if kind==0 {
-        for i in 0..7u64 {
-            let r=i.to_f32()*2.0
-            stroke(mut c,gold,3.0,17.8-r,y-15.0+r*0.75,18.2+r,y-15.0+r*0.75)
-        }
-        stroke(mut c,ui.Color.srgb(185,128,59,1.0),1.4,5.0,y-5.5,31.0,y-5.5)
+        for i in 0..NON.len() {trace(mut c,NON[i],lift,shut)}
     } else if kind==1 {
-        stroke(mut c,body,w,14.0,y-4.0,22.0,y-4.0)
-        stroke(mut c,gold,2.0,18.0,y-11.0,18.0,y+7.0)
-        stroke(mut c,gold,2.0,8.0,y+3.0,28.0,y+3.0)
+        for i in 0..CHUNG.len() {trace(mut c,CHUNG[i],lift,shut)}
     } else {
-        stroke(mut c,body,w,16.0,y-5.0,20.0,y-5.0)
-        stroke(mut c,gold,2.0,15.0,y+3.0,21.0,y+5.0)
-        stroke(mut c,gold,2.0,21.0,y+3.0,15.0,y+5.0)
-    }
-    for x in [14.5f32,21.5f32] {
-        stroke(mut c,gray(18),2.0,x,y-2.0,x,if phase>0.48 && phase<0.54 {y-1.9} else {y+0.3})
+        for i in 0..SEN.len() {trace(mut c,SEN[i],lift,shut)}
     }
 }
 
