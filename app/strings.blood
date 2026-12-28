@@ -38,7 +38,11 @@ priv fn tr(s:State,key:str)->str {
         "computer-error" => if s.en {"Check the computer"} else {"Cần kiểm tra máy"}
         "pref-pages" => if s.en {"Pages"} else {"Trang"}
         "pref-memory" => if s.en {"Memory"} else {"Bộ nhớ"}
-        "pref-models" => if s.en {"Available models"} else {"Mô hình có thể dùng"}
+        "pref-main-model" => if s.en {"Main model"} else {"Mô hình chính"}
+        "pref-model-detail" => if s.en {"The AI model your bot uses."} else {"Mô hình AI bot sử dụng."}
+        "pref-model-pick" => if s.en {"Choose a model"} else {"Chọn mô hình"}
+        "pref-model-connect" => if s.en {"Connect on the web"} else {"Kết nối trên web"}
+        "pref-models" => if s.en {"Models"} else {"Mô hình"}
         "pref-usage" => if s.en {"Usage"} else {"Mức sử dụng"}
         "pref-apps" => if s.en {"Connected apps"} else {"Ứng dụng đã kết nối"}
         "pref-rules" => if s.en {"Approvals"} else {"Phê duyệt"}

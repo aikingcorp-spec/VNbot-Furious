@@ -22,7 +22,7 @@ export async function checkPages({page,click,type,shot}) {
   for (const [label,path] of [
     ['Phê duyệt','approvalRules/effective'],['Bộ nhớ','memory/list'],
     ['Mức sử dụng','usage/summary'],['Ứng dụng đã kết nối','connections/list'],
-    ['Trang','pages/list'],['Mô hình có thể dùng','models/list'],
+    ['Trang','pages/list'],['Mô hình','models/list'],
   ]) {
     await request(label,path)
     await shot(path.split('/')[0])

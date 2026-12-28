@@ -1,6 +1,7 @@
 namespace bloodbot
 
 priv struct Preferences {
+    expanded:bool=false, primary:std.json.Value=.Null
     site:str="", filter:str="", section:str="", data:std.json.Value=.Null
     spaces:std.json.Value=.Null, people:std.json.Value=.Null, name:str="", request:str="", error:str=""
 }
@@ -48,9 +49,11 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         rpc(mut s,s.prefs.request,"computer/status",target(s))
         return true
     }
+    if s.prefs.section=="pref-models" && s.prefs.request.is_empty() && model_action(mut s,key) {return true}
     if s.prefs.section=="pref-rules" && s.prefs.request.is_empty() && approval_action(mut s,key) {return true}
     let path=pref_path(key)
     if !path.is_empty() {
+        s.prefs.expanded=false
         s.prefs.section=key.clone()
         s.prefs.data=.Null
         s.prefs.error=""
@@ -67,6 +70,20 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
             s.serial+=1
             s.prefs.request="pref-read-${s.serial}"
             rpc(mut s,s.prefs.request,pref_path(s.prefs.section),"")
+            return true
+        }
+        if s.prefs.section=="pref-models" {
+            let data=get(std.json.Value.parse(e.value) ?? .Null,"json")
+            if key.starts_with("pref-role-") {
+                s.prefs.primary=get(data,"primary")
+                if s.prefs.primary.is_null() {s.prefs.primary=get(data,"deploymentPrimary")}
+            } else {
+                s.prefs.data=data.clone()
+                s.prefs.expanded=false
+                s.serial+=1
+                s.prefs.request="pref-role-${s.serial}"
+                rpc(mut s,s.prefs.request,"models/role","\"role\":\"main\"")
+            }
             return true
         }
         if !key.starts_with("pref-people-") {s.prefs.data=get(std.json.Value.parse(e.value) ?? .Null,"json");return true}
