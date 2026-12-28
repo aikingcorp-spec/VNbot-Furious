@@ -33,10 +33,40 @@ const click=async(name,touch=false)=>{
 }
 await input.waitFor()
 console.log("cold",await page.evaluate(()=>({first:performance.getEntriesByName("first-frame")[0].startTime,transfer:[...performance.getEntriesByType("navigation"),...performance.getEntriesByType("resource")].reduce((n,r)=>n+r.transferSize,0)})))
+// Observe the actual run boxes after the renderer selects the font. Keep
+// measurement out of the shipped paint loop and the cold-start benchmark.
+await page.addInitScript(()=>{
+  window.runErrors=new Set()
+  const paint=CanvasRenderingContext2D.prototype.fillText
+  CanvasRenderingContext2D.prototype.fillText=function(text,x,y,maxWidth){
+    if(maxWidth!==undefined && maxWidth<this.measureText(text).width) window.runErrors.add('squeezed: '+text)
+    return paint.apply(this,arguments)
+  }
+  window.checkedRuns=0
+  window.checkRun=(ink,{text,w,h,size,face})=>{
+    if(!text.trim()) return
+    const width=ink.measureText(text).width
+    if(/^(Trong kho|Sáng nay|Xin chào|Kiểm tra giúp mình)/.test(text) && size===15 && h!==22) window.runErrors.add("unexpected chat line height: "+h+" "+text)
+    if(["Chăm khách","Kế toán","Trợ lý bán hàng"].includes(text) && face!==2) window.runErrors.add("wrong weight: "+text)
+    if(width>w+0.1 || h<size || text.includes('\n')) window.runErrors.add(JSON.stringify({text,width,w,h,size}))
+    window.checkedRuns++
+  }
+})
+await page.route('**/ui/render.js',async route=>{
+  const response=await route.fetch()
+  const source=await response.text()
+  await route.fulfill({response,body:source.replace('ink.textAlign = [','window.checkRun(ink,r); ink.textAlign = [')})
+})
+await page.reload()
+await input.waitFor()
 const shot=name=>page.screenshot({path:'build/'+name+'.png'})
 await page.setViewportSize({width:803,height:573})
 await page.waitForTimeout(150)
 await shot('light')
+await click("Lịch")
+await button("28").waitFor()
+await shot("calendar-light")
+await click("Trò chuyện")
 await click('Cài đặt')
 await click('Màu tối')
 await button('Màu sáng').waitFor()
@@ -69,6 +99,19 @@ await page.evaluate(()=>{
 await click('Lịch')
 await page.waitForFunction(()=>window.painted.includes('Báo cáo sáng'))
 await shot('calendar')
+await click(/^29 /)
+await page.waitForFunction(()=>window.painted.includes("09:00"))
+await shot("calendar-day")
+await click("Đóng")
+await page.setViewportSize({width:390,height:844})
+await page.waitForTimeout(150)
+await click("29",true)
+await shot("calendar-phone")
+await click("Hôm nay",true)
+await page.waitForFunction(()=>window.painted.includes("Không có lịch chạy"))
+await click("Đóng",true)
+await page.setViewportSize({width:803,height:573})
+await page.waitForTimeout(150)
 await click('Bộ sưu tập')
 await page.waitForFunction(()=>window.painted.includes('Túi vải'))
 await shot('collections')
@@ -118,6 +161,11 @@ await click('Gửi')
 await button('Dừng').waitFor()
 await button('Gửi').waitFor({timeout:9000})
 await shot('done')
+const runs=await page.evaluate(()=>({count:window.checkedRuns,errors:[...window.runErrors]}))
+console.log("text runs",runs.count)
+assert(runs.count>0)
+assert.deepEqual(runs.errors,[])
+await page.unrouteAll()
 await page.setViewportSize({width:1280,height:800})
 await page.goto(url+'?bench=200')
 await input.waitFor()
