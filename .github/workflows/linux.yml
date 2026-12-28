@@ -38,5 +38,5 @@ jobs:
         run: cd app && BLOOD_CC="$PWD/../build/cc" blood test
       - uses: actions/upload-artifact@v5
         with:
-          name: furious-linux-x86_64
-          path: build/furious
+          name: vnbot-furious-linux-x86_64
+          path: build/vnbot-furious
