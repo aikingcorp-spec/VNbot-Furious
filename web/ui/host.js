@@ -931,7 +931,7 @@ export async function start(opts = {}) {
   const request = sample
     ? demo((key,json)=>reply(key,{json},200),params.get('bench')==='200'?200:2)
     : transport(reply)
-  if (!params.has("demo")) {
+  if (!sample) {
     let appearance
     try { appearance = JSON.parse(localStorage.getItem("vnbot-furious.appearance")) }
     catch { console.warn("VNBot Furious could not read display preferences") }
