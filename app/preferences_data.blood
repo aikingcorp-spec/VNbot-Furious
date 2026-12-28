@@ -34,13 +34,32 @@ priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
     if section=="pref-rules" {approval_view(mut v,s,t);return}
     if section=="pref-models" {model_view(mut v,s,t);return}
     if section=="pref-memory" {memory_view(mut v,s,t);return}
-    let found=false
-    for i in 0..data.len() {
-        let row=data.at(i) ?? .Null
-        if section=="pref-apps" {
-            pair(mut v,t,"app-$i",field(row,"displayName"),tr(s,"app-${field(row,"status")}"),false)
+    if section=="pref-apps" {
+        let actions=v.open_row("apps",ui.Box {align:.Center,gap:8.0})
+        if s.browser {action_button(mut v,t,"pref-connect",tr(s,"pref-connect"),.Secondary,"plus")}
+        v.space()
+        icon_button(mut v,t,"pref-apps",tr(s,"pref-refresh"),"refresh-cw")
+        v.end(move actions)
+        if data.len()==0 {copy_line(mut v,"none",tr(s,"none"),t.muted);return}
+        let box=card(mut v,t,"connections")
+        for i in 0..data.len() {
+            if i>0 {card_divider(mut v,t,"line-$i")}
+            let app=data.at(i) ?? .Null
+            let state=field(app,"status")
+            let row=v.open_row("app-$i",ui.Box {align:.Center,gap:10.0,pad:ui.Insets.xy(0.0,6.0)})
+            let logo=get(app,"logoSlot").as_u64() ?? 0
+            if logo>0 {v.surface("logo",logo.to_u32(),.Fixed(26.0),.Fixed(26.0))}
+            else {icon(mut v,"blocks",t.muted,18.0)}
+            let info=v.open_col("info",ui.Box {gap:4.0})
+            copy_line(mut v,"title",field(app,"displayName"),t.ink,14.0,1)
+            copy_line(mut v,"state",tr(s,"app-$state"),t.muted,12.0)
+            v.end(move info)
+            let manageable=get(app,"manageable").as_bool() ?? !(get(app,"organization").as_bool() ?? false)
+            if s.browser && state!="connected" && manageable {
+                action_button(mut v,t,"pref-reconnect-$i",tr(s,"pref-reconnect"),.Quiet)
+            }
+            v.end(move row)
         }
-        found=true
+        v.end(move box)
     }
-    if !found {text(mut v,"empty",tr(s,"none"),14.0,1,t.muted)}
 }

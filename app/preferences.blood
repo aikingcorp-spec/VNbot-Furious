@@ -37,6 +37,11 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     }
     if key=="pref-device" {s.prefs.error=tr(s,"pref-storage");return true}
     if s.page!="settings" {return false}
+    if key=="pref-browser" {s.prefs.error=tr(s,"pref-browser");return true}
+    if s.browser && s.prefs.section=="pref-apps" && (key=="pref-connect" || key.starts_with("pref-reconnect-")) {
+        s.out.push(Request {key:"${s.generation}/pref-browser",path:"local:settings",body:quote("integrations"),space:s.space.clone()})
+        return true
+    }
     if s.prefs.section=="pref-space" && s.prefs.manage && s.prefs.request.is_empty() {
         if key=="pref-invite" && s.prefs.invite.is_empty() {
             s.serial+=1

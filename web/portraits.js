@@ -19,6 +19,14 @@ export function portraits() {
       }
     }
   }
+  function logos(apps) {
+    for (const [index,app] of apps.entries()) {
+      delete app.logoSlot
+      if (!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(app.logo || "") && !/^\/api\/[\w/-]+\.(png|webp)$/.test(app.logo || "")) continue
+      app.logoSlot = 1000000 + index
+      sources.set(app.logoSlot,app.logo)
+    }
+  }
   function paint(slots) {
     let count = 0
     for (const slot of slots || []) {
@@ -40,5 +48,5 @@ export function portraits() {
     }
     while (nodes.length>count) nodes.pop().remove()
   }
-  return {list,paint,clear}
+  return {list,logos,paint,clear}
 }

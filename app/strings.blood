@@ -59,6 +59,10 @@ priv fn tr(s:State,key:str)->str {
         "30d" => if s.en {"30 days"} else {"30 ngày"}
         "all" => if s.en {"All"} else {"Tất cả"}
         "pref-usage" => if s.en {"Usage"} else {"Mức sử dụng"}
+        "pref-connect" => if s.en {"Connect app"} else {"Kết nối ứng dụng"}
+        "pref-reconnect" => if s.en {"Reconnect"} else {"Kết nối lại"}
+        "pref-refresh" => if s.en {"Refresh"} else {"Tải lại"}
+        "pref-browser" => if s.en {"Allow pop-ups and try again."} else {"Bạn cho phép mở cửa sổ mới rồi thử lại nhé."}
         "pref-apps" => if s.en {"Connected apps"} else {"Ứng dụng đã kết nối"}
         "pref-rules" => if s.en {"Approvals"} else {"Phê duyệt"}
         "runs" => if s.en {"Runs"} else {"Số lần chạy"}
