@@ -3,6 +3,7 @@ namespace bloodbot
 priv struct Preferences {
     manage:bool=false, invite:str="", copied:bool=false
     usage:UsageFilter=UsageFilter {}
+    machine_confirm:str=""
     editor:MemoryEditor=MemoryEditor {}
     expanded:bool=false, primary:std.json.Value=.Null
     site:str="", filter:str="", section:str="", data:std.json.Value=.Null
@@ -56,16 +57,10 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
             return true
         }
     }
-    if s.browser && key.starts_with("pref-open-") && s.prefs.section=="pref-pages" {
-        let pages=get(s.prefs.data,"items")
-        for i in 0..pages.len() {
-            if key!="pref-open-$i" {continue}
-            let id=field(pages.at(i) ?? .Null,"id")
-            s.out.push(Request {key:"${s.generation}/pref-open",path:"local:page",body:quote(id),space:s.space.clone()})
-            return true
-        }
-    }
+    if s.browser && s.prefs.section=="pref-pages" && reader_action(mut s,key) {return true}
+    if s.prefs.section=="pref-computer" && key.starts_with("pref-machine-") {return machine_action(mut s,key)}
     if key=="pref-computer" && !s.bot.is_empty() && !s.group {
+        s.prefs.machine_confirm=""
         s.prefs.section=key.clone()
         s.prefs.data=.Null
         s.prefs.error=""

@@ -1,0 +1,88 @@
+namespace bloodbot
+
+priv fn cell_label(s:State,col:std.json.Value,value:std.json.Value)->str {
+    if value.is_null() {return ""}
+    if field(col,"type")=="boolean" {return tr(s,if value.as_bool() ?? false {"checked"} else {"unchecked"})}
+    record_labels(col,record_cell(col,value))
+}
+
+priv fn record_summary(s:State,list:std.json.Value,cells:std.json.Value)->str {
+    let cols=get(list,"fields")
+    let values:Vec<str>=[]
+    for i in 0..cols.len() {
+        let col=cols.at(i) ?? .Null
+        let label=cell_label(s,col,get(cells,field(col,"id")))
+        if !label.is_empty() {values.push(label.clone())}
+    }
+    std.text.join(values," · ")
+}
+
+priv fn record_editor(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let form=s.library.form
+    let cols=get(s.library.list,"fields")
+    if form.picker is .Some(i) {
+        let col=cols.at(i) ?? .Null
+        let options=get(col,"options")
+        section(mut v,t,"choose",field(col,"name"))
+        if field(col,"type")=="relation" {
+            let lists=s.library.lists
+            for k in 0..lists.len() {
+                let list=lists.at(k) ?? .Null
+                if field(list,"id")!=field(col,"targetCollectionId") {continue}
+                for j in 0..s.library.related.len() {
+                    let row=s.library.related.at(j) ?? .Null
+                    let title=record_summary(s,list,get(row,"values"))
+                    menu_item(mut v,t,"lib-link:$j",title,form.cells[i].items.contains(field(row,"id")))
+                }
+            }
+        }
+        for j in 0..options.len() {
+            let opt=options.at(j) ?? .Null
+            let id=field(opt,"id")
+            menu_item(mut v,t,"lib-pick:$j",field(opt,"label"),form.cells[i].text==id || form.cells[i].items.contains(id))
+        }
+        if !(get(col,"required").as_bool() ?? false) {action_button(mut v,t,"lib-clear",tr(s,"clear-option"),.Quiet)}
+        action_button(mut v,t,"lib-apply",tr(s,"data-back"),.Secondary)
+        return
+    }
+    for i in 0..cols.len() {
+        let col=cols.at(i) ?? .Null
+        if field(col,"type")=="relation" {
+            select_row(mut v,t,"lib-options:$i","${field(col,"name")} · ${form.cells[i].items.len()}",false)
+            continue
+        }
+        if !record_editable(col) {continue}
+        let cell=form.cells[i]
+        let name=field(col,"name")
+        let kind=field(col,"type")
+        if record_choices(col) {
+            select_row(mut v,t,"lib-options:$i","$name · ${record_labels(col,cell)}",false)
+        } else if kind=="boolean" {
+            let row=list_row(mut v,t,"check-$i","",name)
+            toggle(mut v,t,"lib-check:$i",name,cell.text=="true")
+            v.end(move row)
+        } else if kind=="multi_select" {
+            for j in 0..cell.items.len() {labeled_field(mut v,t,"lib-line:$i:$j",name,cell.items[j])}
+            action_button(mut v,t,"lib-add:$i",tr(s,"more-value"),.Quiet)
+        } else if kind=="text" && (get(col,"primary").as_bool() ?? false) {
+            labeled_field(mut v,t,"lib-title",name,s.library.title)
+        } else {
+            labeled_field(mut v,t,"lib-line:$i:0",if kind=="date" {"$name · ${tr(s,"date-help")}"} else {name.clone()},cell.text)
+        }
+    }
+    sheet_actions(mut v,s,t,"lib-back","lib-save",tr(s,"cal-save"),.Primary)
+}
+
+priv fn record_columns(mut v:ui.View<Msg>,s:State,t:Theme,row:std.json.Value) {
+    let cols=get(s.library.list,"fields")
+    let header=row.is_null()
+    let count=if v.width()<740.0 {2u64} else {5u64}
+    for i in 0..cols.len() {
+        if i>=count {break}
+        let col=cols.at(i) ?? .Null
+        let value=if header {field(col,"name")} else {cell_label(s,col,get(get(row,"values"),field(col,"id")))}
+        if i==0 && !get(row,"archivedAt").is_null() {value="${tr(s,"lib-archived")} · $value"}
+        let width=if count==2 {v.width()*0.30} else {v.width()*0.12}
+        v.text_box("col-$i",elide(mut v,value,width,13.0),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(13.0,if header {1} else {0}),color:.Some(if header {t.muted} else {t.ink})}))
+    }
+}

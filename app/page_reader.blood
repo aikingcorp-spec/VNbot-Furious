@@ -1,0 +1,68 @@
+namespace bloodbot
+
+priv fn page_visibility(s:State,page:std.json.Value)->str {
+    if get(page,"spaceWide").as_bool() ?? false {return tr(s,"page-space")}
+    tr(s,"page-${field(page,"visibility")}")
+}
+
+priv fn reader_action(mut s:State,key:str)->bool {
+    let data=s.prefs.data
+    if !s.prefs.request.is_empty() {return false}
+    if key=="pref-reader-open" && !field(data,"id").is_empty() {
+        s.out.push(Request {key:"${s.generation}/pref-open",path:"local:page",body:quote(field(data,"id")),space:s.space.clone()})
+        return true
+    }
+    if key=="pref-reader-next" && !field(data,"nextCursor").is_empty() {
+        s.serial+=1
+        s.prefs.request="pref-read-${s.serial}"
+        rpc(mut s,s.prefs.request,"pages/list","\"cursor\":${quote(field(data,"nextCursor"))}")
+        return true
+    }
+    let pages=get(data,"items")
+    for i in 0..pages.len() {
+        if key!="pref-preview-$i" {continue}
+        let page=pages.at(i) ?? .Null
+        s.serial+=1
+        s.prefs.request="pref-read-${s.serial}"
+        rpc(mut s,s.prefs.request,"pages/get","\"pageId\":${quote(field(page,"id"))}")
+        return true
+    }
+    false
+}
+
+priv fn reader_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let data=s.prefs.data
+    if !field(data,"id").is_empty() {
+        let preview=card(mut v,t,"preview")
+        section(mut v,t,"title",field(data,"title"),page_visibility(s,data))
+        let owner=field(get(data,"owner"),"name")
+        copy_line(mut v,"owner",owner,t.muted)
+        if (try std.time.parse_rfc3339(field(data,"updatedAt"))) is .Ok(date) {
+            copy_line(mut v,"updated","${tr(s,"page-updated")} ${local_stamp(date.ns)}",t.muted)
+        }
+        let items=get(get(data,"widget"),"items")
+        for i in 0..items.len() {
+            let item=items.at(i) ?? .Null
+            let row=list_row(mut v,t,"item-$i","",field(item,"label"),field(item,"value"))
+            v.end(move row)
+        }
+        let actions=v.open_row("actions",ui.Box {gap:8.0})
+        action_button(mut v,t,"pref-pages",tr(s,"data-back"),.Quiet)
+        action_button(mut v,t,"pref-reader-open",tr(s,"page-open"),.Primary)
+        v.end(move actions)
+        v.end(move preview)
+        return
+    }
+    let pages=get(data,"items")
+    if pages.len()==0 {copy_line(mut v,"empty",tr(s,"none"),t.muted);return}
+    let list=card(mut v,t,"pages")
+    for i in 0..pages.len() {
+        let page=pages.at(i) ?? .Null
+        if i>0 {card_divider(mut v,t,"line-$i")}
+        let row=list_row(mut v,t,"page-$i","file-text",field(page,"title"),page_visibility(s,page))
+        v.on_click(click("pref-preview-$i",field(page,"title")))
+        v.end(move row)
+    }
+    v.end(move list)
+    if !field(data,"nextCursor").is_empty() {action_button(mut v,t,"pref-reader-next",tr(s,"page-next"),.Secondary)}
+}

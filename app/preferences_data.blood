@@ -20,16 +20,8 @@ priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
         button(mut v,t,section,tr(s,"retry-access"),false)
         return
     }
-    if section=="pref-computer" {
-        pair(mut v,t,"computer",s.title,tr(s,"computer-${field(data,"state")}"),false)
-        return
-    }
-    if section=="pref-pages" {
-        let pages=get(data,"items")
-        if pages.len()==0 {text(mut v,"empty",tr(s,"none"),14.0,1,t.muted)}
-        for i in 0..pages.len() {button(mut v,t,"pref-open-$i",field(pages.at(i) ?? .Null,"title"),false)}
-        return
-    }
+    if section=="pref-computer" {machine_view(mut v,s,t);return}
+    if section=="pref-pages" {reader_view(mut v,s,t);return}
     if section=="pref-usage" {usage_view(mut v,s,t);return}
     if section=="pref-rules" {approval_view(mut v,s,t);return}
     if section=="pref-models" {model_view(mut v,s,t);return}

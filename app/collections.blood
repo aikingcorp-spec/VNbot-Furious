@@ -1,8 +1,10 @@
 namespace bloodbot
 
 priv struct Library {
+    schema:Vec<NewField>=[], related:std.json.Value=.Null
+    form:RecordForm=RecordForm {}, creating:bool=false, status:bool=true
     lists:std.json.Value=.Null, list:std.json.Value=.Null, rows:std.json.Value=.Null, item:std.json.Value=.Null
-    query:str="", title:str="", request:str="", error:str="", editing:bool=false, confirm:bool=false, board:bool=false
+    query:str="", title:str="", request:str="", error:str="", confirm:bool=false, board:bool=false
 }
 
 priv fn library_rpc(mut s:State,action:str,path:str,args:str) {
@@ -39,10 +41,12 @@ priv fn library_action(mut s:State,key:str,e:Event)->bool {
         if e.status!=200 {s.library.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
         let data=get(std.json.Value.parse(e.value) ?? .Null,"json")
         if key.starts_with("lib-lists-") {s.library.lists=data.clone()}
+        else if key.starts_with("lib-related-") {s.library.related=data.clone()}
+        else if key.starts_with("lib-created-") {s.library=Library {};library_rpc(mut s,"lists","list","")}
         else if key.starts_with("lib-rows-") {s.library.rows=data.clone()}
         else {
             s.library.item=.Null
-            s.library.editing=false
+            s.library.form=RecordForm {}
             s.library.confirm=false
             library_rpc(mut s,"rows","records/list","$args,\"includeArchived\":true")
         }
@@ -62,21 +66,65 @@ priv fn library_action(mut s:State,key:str,e:Event)->bool {
         }
     } else if key=="lib-back" {
         s.library.item=.Null
-        s.library.editing=false
+        s.library.form=RecordForm {}
+        s.library.schema.clear()
+        s.library.creating=false
         s.library.error=""
         s.library.confirm=false
     } else if key=="lib-board" {s.library.board=!s.library.board}
+    else if key.starts_with("lib-move-") && s.library.board && !item.is_null() && get(item,"archivedAt").is_null() {
+        let status=column(s.library.list,false)
+        let choices=get(status,"options")
+        for j in 0..choices.len() {
+            if key!="lib-move-$j" {continue}
+            let choice=choices.at(j) ?? .Null
+            let patch="${quote(field(status,"id"))}:${quote(field(choice,"id"))}"
+            library_rpc(mut s,"saved","records/save","$args,\"recordId\":${quote(field(item,"id"))},\"values\":{$patch}")
+            return true
+        }
+        return false
+    }
     else if key=="lib-edit" {
         s.library.title=field(get(item,"values"),field(column(s.library.list,true),"id"))
-        s.library.editing=true
-    } else if key=="lib-save" {
-        let title=s.library.title.trim()
-        if title.is_empty() {s.library.error=tr(s,"lib-title");return true}
-        let col=column(s.library.list,true)
-        if field(col,"type")!="text" {return false}
-        if !item.is_null() {args.push(",\"recordId\":${quote(field(item,"id"))}")}
-        args.push(",\"values\":{${quote(field(col,"id"))}:${quote(title)}}")
-        library_rpc(mut s,"saved","records/save",args)
+        let columns=get(s.library.list,"fields")
+        s.library.form=RecordForm {active:true,id:field(item,"id")}
+        for i in 0..columns.len() {
+            let col=columns.at(i) ?? .Null
+            let cell=record_cell(col,get(get(item,"values"),field(col,"id")))
+            if field(col,"type")=="relation" {
+                let links=get(item,"relations")
+                for j in 0..links.len() {
+                    let link=links.at(j) ?? .Null
+                    if field(link,"direction")=="outgoing" && field(link,"fieldId")==field(col,"id") {cell.items.push(field(link,"recordId"))}
+                }
+            }
+            s.library.form.cells.push(move cell)
+        }
+    } else if s.library.form.active {return edit_cell(mut s,key)}
+    else if key=="lib-create" {s.library.creating=true;s.library.title=""}
+    else if key=="lib-status" {s.library.status=!s.library.status}
+    else if key.starts_with("lib-schema") {return schema_action(mut s.library,key)}
+    else if key=="lib-submit" {
+        if s.library.title.trim().is_empty() {s.library.error=tr(s,"field-required");return true}
+        let fields=r#"[{"id":"title","name":"#
+        fields.push(quote(tr(s,"lib-name")))
+        fields.push(r#", "type":"text","primary":true,"required":true}"#)
+        if s.library.status {
+            fields.push(r#",{"id":"status","type":"select","name":"#)
+            fields.push(quote(tr(s,"lib-state")))
+            fields.push(r#", "options":[{"id":"todo","label":"#)
+            fields.push(quote(tr(s,"todo")))
+            fields.push(r#"},{"id":"done","label":"#)
+            fields.push(quote(tr(s,"done-label")))
+            fields.push("}]}")
+        }
+        for i in 0..s.library.schema.len() {
+            let col=s.library.schema[i]
+            if col.name.trim().is_empty() {s.library.error=tr(s,"field-required");return true}
+            fields.push(",{\"id\":\"field-$i\",\"type\":${quote(col.kind)},\"name\":${quote(col.name.trim())}}")
+        }
+        fields.push("]")
+        library_rpc(mut s,"created","create","\"name\":${quote(s.library.title.trim())},\"fields\":$fields")
     } else if key=="lib-delete" {s.library.confirm=true}
     else if (key=="lib-archive" && s.library.confirm) || (key=="lib-restore" && !get(item,"archivedAt").is_null()) {
         let archived=if key=="lib-archive" {"true"} else {"false"}
@@ -88,53 +136,81 @@ priv fn library_action(mut s:State,key:str,e:Event)->bool {
 priv fn library_view(mut v:ui.View<Msg>,s:State,t:Theme) {
     let lib=s.library
     let page=v.open_scroll("library",ui.Box {h:.Fill,gap:10.0,pad:ui.Insets.all(14.0)})
-    text(mut v,"name",if lib.list.is_null() {tr(s,"collections")} else {field(lib.list,"name")},17.0,2,t.ink)
-    if !lib.error.is_empty() {v.text_box("error",lib.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))}
+    title_bar(mut v,t,if lib.list.is_null() {tr(s,"collections")} else {field(lib.list,"name")},if lib.list.is_null() {""} else {"collections"},tr(s,"data-back"))
+    inline_error(mut v,s,t,lib.error,"")
     let primary=column(lib.list,true)
-    let editable=field(primary,"type")=="text"
+    let editable=field(lib.list,"kind")!="calendar" && get(lib.list,"archivedAt").is_null()
     let values=get(lib.item,"values")
-    if !lib.request.is_empty() {text(mut v,"wait",tr(s,"wait"),14.0,1,t.muted)}
-    else if lib.list.is_null() {
-        for i in 0..lib.lists.len() {button(mut v,t,"lib-list-$i",field(lib.lists.at(i) ?? .Null,"name"),false)}
-        if lib.lists.len()==0 {text(mut v,"empty",tr(s,"none"),14.0,1,t.muted)}
-    } else if lib.editing {
-        text(mut v,"label",field(primary,"name"),14.0,1,t.ink)
-        v.field("lib-title",tr(s,"lib-title"),lib.title,spec(mut v,t),|move x:str| {Msg {key:"lib-title",label:move x}})
-        button(mut v,t,"lib-save",tr(s,"cal-save"),true)
-        button(mut v,t,"lib-back",tr(s,"close"),false)
-    } else if !lib.item.is_null() {
+    if !lib.request.is_empty() {copy_line(mut v,"wait",tr(s,"wait"),t.muted)}
+    else if lib.creating {
+        labeled_field(mut v,t,"lib-title",tr(s,"lib-collection"),lib.title)
+        let status_row=list_row(mut v,t,"state","",tr(s,"lib-state"))
+        toggle(mut v,t,"lib-status",tr(s,"lib-state"),lib.status)
+        v.end(move status_row)
+        schema_view(mut v,s,t)
+        sheet_actions(mut v,s,t,"lib-back","lib-submit",tr(s,"cal-save"),.Primary)
+    } else if lib.list.is_null() {
+        action_button(mut v,t,"lib-create",tr(s,"lib-create"),.Primary)
+        for i in 0..lib.lists.len() {
+            let name=field(lib.lists.at(i) ?? .Null,"name")
+            let row=list_row(mut v,t,"lib-list-$i","table-2",name)
+            v.on_click(click("lib-list-$i",name))
+            v.end(move row)
+        }
+    } else if lib.form.active {record_editor(mut v,s,t)}
+    else if !lib.item.is_null() {
         let fields=get(lib.list,"fields")
         for i in 0..fields.len() {
             let col=fields.at(i) ?? .Null
             let value=get(values,field(col,"id"))
             if value.is_null() {continue}
             text(mut v,"field-$i",field(col,"name"),12.0,1,t.muted)
-            v.text_box("value-$i",value.as_str() ?? value.encode(),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(15.0,0),color:.Some(t.ink)}))
+            v.text_box("value-$i",cell_label(s,col,value),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(15.0,0),color:.Some(t.ink)}))
         }
         if lib.confirm {
             text(mut v,"question",tr(s,"lib-delete"),15.0,2,t.ink)
-            button(mut v,t,"lib-archive",tr(s,"cal-yes"),true)
-        } else if !get(lib.item,"archivedAt").is_null() {button(mut v,t,"lib-restore",tr(s,"lib-restore"),true)}
-        else {
-            if editable {button(mut v,t,"lib-edit",tr(s,"edit"),false)}
-            button(mut v,t,"lib-delete",tr(s,"cal-yes"),false)
+            action_button(mut v,t,"lib-archive",tr(s,"cal-yes"),.Destructive)
+        } else if editable && !get(lib.item,"archivedAt").is_null() {action_button(mut v,t,"lib-restore",tr(s,"lib-restore"),.Primary)}
+        else if editable {
+            if lib.board {
+                let status=column(lib.list,false)
+                let choices=get(status,"options")
+                section(mut v,t,"move",tr(s,"lib-move"))
+                for j in 0..choices.len() {
+                    let choice=choices.at(j) ?? .Null
+                    if field(choice,"id")!=field(values,field(status,"id")) {
+                        action_button(mut v,t,"lib-move-$j",field(choice,"label"),.Quiet)
+                    }
+                }
+            }
+            action_button(mut v,t,"lib-edit",tr(s,"edit"),.Secondary)
+            action_button(mut v,t,"lib-delete",tr(s,"cal-yes"),.Secondary)
         }
-        button(mut v,t,"lib-back",tr(s,"close"),false)
+        action_button(mut v,t,"lib-back",tr(s,"close"),.Secondary)
     } else {
-        button(mut v,t,"collections",tr(s,"collections"),false)
-        v.field("lib-query",tr(s,"search"),lib.query,spec(mut v,t),|move x:str| {Msg {key:"lib-query",label:move x}})
-        if editable {button(mut v,t,"lib-edit",tr(s,"lib-new"),true)}
+        labeled_field(mut v,t,"lib-query",tr(s,"search"),lib.query)
+        let tools=v.open_row("tools",ui.Box {gap:8.0,align:.Center})
+        if editable {action_button(mut v,t,"lib-edit",tr(s,"lib-new"),.Primary)}
         let status=column(lib.list,false)
         let choices=get(status,"options")
-        if choices.len()>0 {button(mut v,t,"lib-board",tr(s,if lib.board {"lib-table"} else {"lib-board"}),false)}
+        if choices.len()>0 {action_button(mut v,t,"lib-board",tr(s,if lib.board {"lib-table"} else {"lib-board"}),.Secondary)}
+        v.end(move tools)
+        if !lib.board {
+            let head=table_row(mut v,t,"head",true)
+            record_columns(mut v,s,t,.Null)
+            v.end(move head)
+        }
         let groups=if lib.board {choices.len()+1} else {1u64}
+        let lanes=if lib.board && v.width()>=740.0 && groups<=5 {v.open_row("lanes",ui.Box {gap:12.0})} else {v.open_col("lanes",ui.Box {gap:12.0})}
         for group in 0..groups {
+            let lane=v.open_col("lane-$group",ui.Box {gap:6.0})
             let choice=choices.at(group) ?? .Null
             if lib.board {text(mut v,"group-$group",if choice.is_null() {tr(s,"lib-other")} else {field(choice,"label")},14.0,2,t.muted)}
             for i in 0..lib.rows.len() {
                 let row=lib.rows.at(i) ?? .Null
                 let cells=get(row,"values")
-                if !cells.encode().lower().contains(lib.query.trim().lower()) {continue}
+                let details=record_summary(s,lib.list,cells)
+                if !details.lower().contains(lib.query.trim().lower()) {continue}
                 let state=field(cells,field(status,"id"))
                 let label=""
                 let index=choices.len()
@@ -146,14 +222,17 @@ priv fn library_view(mut v:ui.View<Msg>,s:State,t:Theme) {
                 if !get(row,"archivedAt").is_null() {label=tr(s,"lib-archived")}
                 let title=field(cells,field(primary,"id"))
                 if title.is_empty() {title=tr(s,"lib-untitled")}
-                let line=v.open_row("record-$i",ui.Box {h:.Fixed(46.0),align:.Center,pad:ui.Insets.xy(8.0,0.0),style:fill(mut v,t.raised,10.0)})
+                let line=if lib.board {card(mut v,t,"record-$i")} else {table_row(mut v,t,"record-$i",false)}
                 v.on_click(click("lib-open-$i",title))
-                text(mut v,"title",elide(mut v,title,v.width()*0.4,14.0),14.0,1,t.ink)
-                v.space()
-                text(mut v,"state",elide(mut v,label,v.width()*0.25,12.0),12.0,0,t.muted)
+                if lib.board {
+                    copy_line(mut v,"title",title,t.ink,14.0,1)
+                    copy_line(mut v,"state",label,t.muted)
+                } else {record_columns(mut v,s,t,row)}
                 v.end(move line)
             }
+            v.end(move lane)
         }
+        v.end(move lanes)
     }
     v.end(move page)
 }
