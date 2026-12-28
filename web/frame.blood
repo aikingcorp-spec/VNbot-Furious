@@ -210,3 +210,10 @@ pub fn read_surface_dark(handle:u64)->bool {
     defer {std.hot.box_put<Browser>(handle,move s)}
     s.model.dark
 }
+
+@export("wall_ms")
+pub fn wall_ms(handle:u64,ms:i64) {
+    let .Some(s)=std.hot.try_box_take<Browser>(handle) else {return}
+    s.model.wall=ms*1000000
+    std.hot.box_put<Browser>(handle,move s)
+}

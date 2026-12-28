@@ -1,0 +1,28 @@
+namespace bloodbot
+
+test "calendar uses Vietnam midnight, leap month and rejects an old response" {
+    let s=State {signed:true,wall:std.time.parse_rfc3339("2024-01-31T17:00:00Z")?.ns}
+    assert update(mut s,Event {action:"calendar",value:"",status:0})
+    let request=s.out[0]
+    let input=get(std.json.Value.parse(request.body)?,"json")
+    assert std.time.parse_rfc3339(field(input,"from"))?.ns==s.wall
+    assert std.time.parse_rfc3339(field(input,"to"))?.ns==s.wall+29*DAY_NS
+    let old=request.key.clone()
+    assert update(mut s,Event {action:"chat",value:"",status:0})
+    assert update(mut s,Event {action:"calendar",value:"",status:0})
+    assert !update(mut s,Event {action:old,value:r#"{"json":[]}"#,status:200})
+    assert s.agenda.entries.is_null()
+}
+
+test "calendar only deletes editable records after confirmation" {
+    let s=State {signed:true,page:"calendar"}
+    s.agenda.entries=std.json.Value.parse(r#"[{"recordId":"r","editable":false},{"recordId":"w","editable":true,"startsAt":"2026-05-01T01:00:00Z"}]"#)?
+    for action in ["cal-edit-0","cal-edit-1","cal-delete"] {
+        assert update(mut s,Event {action:action.clone(),value:"",status:0})
+        if action=="cal-edit-0" {assert !s.agenda.editing}
+        assert s.out.is_empty()
+    }
+    assert update(mut s,Event {action:"cal-yes",value:"",status:0})
+    assert s.out[0].path=="/rpc/calendar/deleteEntry"
+    assert field(get(std.json.Value.parse(s.out[0].body)?,"json"),"recordId")=="w"
+}

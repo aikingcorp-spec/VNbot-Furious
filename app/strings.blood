@@ -6,6 +6,13 @@ priv fn failure(s:State,status:u64)->str {
 
 priv fn tr(s:State,key:str)->str {
     match key {
+        "denied" => if s.en {"Ask the Space owner for access."} else {"Bạn liên hệ chủ không gian để được cấp quyền nhé."}
+        "event-title" => if s.en {"Event title"} else {"Tên sự kiện"}
+        "event-time" => if s.en {"Vietnam time · YYYY-MM-DD HH:MM"} else {"Giờ Việt Nam · Năm-tháng-ngày giờ:phút"}
+        "cal-save" => if s.en {"Save"} else {"Lưu"}
+        "cal-delete" => if s.en {"Delete event?"} else {"Xoá sự kiện?"}
+        "cal-yes" => if s.en {"Delete"} else {"Xoá"}
+        "cal-new" => if s.en {"Add event"} else {"Thêm sự kiện"}
         "invalid" => if s.en {"Use https:// or a local address."} else {"Dùng https:// hoặc địa chỉ trên máy của bạn."}
         "expired" => if s.en {"Your session expired. Sign in again."} else {"Phiên đã hết hạn. Bạn đăng nhập lại nhé."}
         "offline" => if s.en {"Can't connect. Check your network and server."} else {"Không kết nối được. Bạn kiểm tra mạng và máy chủ nhé."}

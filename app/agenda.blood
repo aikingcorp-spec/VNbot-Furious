@@ -1,0 +1,175 @@
+namespace bloodbot
+
+priv const DAY_NS:i64=86400000000000
+priv const VN_OFFSET:i64=25200000000000
+
+priv struct Agenda {
+    first:i64=0, selected:i64=0, schedule:bool=false
+    entries:std.json.Value=.Null, request:str="", error:str=""
+    editing:bool=false, confirm:bool=false, record:str="", title:str="", time:str=""
+}
+
+priv fn civil(ns:i64)->str {
+    std.time.format_civil(std.time.utc(std.time.Timestamp {ns}),"%Y-%m-%d %H:%M")
+}
+
+priv fn first_day(day:i64)->i64 {
+    while !civil(day)[8..10].starts_with("01") {day-=DAY_NS}
+    day
+}
+
+priv fn next_month(first:i64)->i64 {first_day(first+32*DAY_NS)}
+
+priv fn agenda_load(mut s:State,day:i64) {
+    let first=first_day(day)
+    s.serial+=1
+    s.agenda=Agenda {first,selected:day,schedule:s.agenda.schedule,request:"cal-range-${s.serial}"}
+    let start=std.time.format_rfc3339(std.time.Timestamp {ns:first-VN_OFFSET})
+    let end=std.time.format_rfc3339(std.time.Timestamp {ns:next_month(first)-VN_OFFSET})
+    rpc(mut s,s.agenda.request,"calendar/range","\"from\":${quote(start)},\"to\":${quote(end)}")
+}
+
+priv fn agenda_action(mut s:State,key:str,e:Event)->bool {
+    let today=(s.wall+VN_OFFSET)/DAY_NS*DAY_NS
+    if key=="chat" {s.page="chat";s.agenda=Agenda {};s.collapsed=false;return true}
+    if key=="calendar" {
+        if s.page!="calendar" {s.page="calendar";s.panel="";agenda_load(mut s,today)}
+        return true
+    }
+    if s.page!="calendar" {return false}
+    if key==s.agenda.request {
+        s.agenda.request=""
+        if e.status!=200 {s.agenda.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
+        if key.starts_with("cal-range-") {
+            s.agenda.entries=get(std.json.Value.parse(e.value) ?? .Null,"json")
+            if s.agenda.entries.is_null() {s.agenda.error=tr(s,"retry")}
+        } else {agenda_load(mut s,s.agenda.selected)}
+        return true
+    }
+    if !s.agenda.request.is_empty() {return false}
+    let first=s.agenda.first
+    if key=="cal-prev" {agenda_load(mut s,first_day(first-DAY_NS))}
+    else if key=="cal-next" {agenda_load(mut s,next_month(first))}
+    else if key=="cal-today" {agenda_load(mut s,today)}
+    else if key=="cal-retry" {agenda_load(mut s,s.agenda.selected)}
+    else if key=="cal-toggle" {s.agenda.schedule=!s.agenda.schedule}
+    else if key=="cal-new" {
+        s.agenda.editing=true
+        s.agenda.record=""
+        s.agenda.title=""
+        s.agenda.time="${civil(s.agenda.selected)[0..10]} 08:00"
+    } else if key=="cal-close" {
+        s.agenda.confirm=false
+        s.agenda.editing=false
+        s.agenda.error=""
+    } else if key=="cal-delete" {s.agenda.confirm=true}
+    else if key=="cal-save" || (key=="cal-yes" && s.agenda.confirm) {
+        let id=s.agenda.record
+        let args="\"recordId\":${quote(id)}"
+        let path="deleteEntry"
+        if key=="cal-save" {
+            let title=s.agenda.title.trim()
+            if title.is_empty() {s.agenda.error=tr(s,"event-title");return true}
+            let value=s.agenda.time.trim()
+            let instant=std.time.parse_rfc3339("${value.replace(" ","T")}:00+07:00") ?? {s.agenda.error=tr(s,"event-time");return true}
+            if civil(instant.ns+VN_OFFSET)!=value {s.agenda.error=tr(s,"event-time");return true}
+            path=if id.is_empty() {"createEntry"} else {"updateEntry"}
+            args=if id.is_empty() {"\"startsAt\":${quote(std.time.format_rfc3339(instant))}"} else {args.clone()}
+            args.push(",\"title\":${quote(title)}")
+        }
+        s.serial+=1
+        s.agenda.request="cal-write-${s.serial}"
+        s.agenda.error=""
+        rpc(mut s,s.agenda.request,"calendar/$path",args)
+    } else if key.starts_with("cal-day-") {
+        for i in 0i64..31 {if key=="cal-day-$i" {s.agenda.selected=first+i*DAY_NS}}
+    } else if key.starts_with("cal-edit-") {
+        for i in 0..s.agenda.entries.len() {
+            let row=s.agenda.entries.at(i) ?? .Null
+            if key!="cal-edit-$i" || !(get(row,"editable").as_bool() ?? false) || field(row,"recordId").is_empty() {continue}
+            let start=std.time.parse_rfc3339(field(row,"startsAt")) ?? {return false}
+            s.agenda.record=field(row,"recordId")
+            s.agenda.title=field(row,"title")
+            s.agenda.time=civil(start.ns+VN_OFFSET)
+            s.agenda.editing=true
+        }
+    } else {return false}
+    true
+}
+
+priv fn agenda_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let a=s.agenda
+    let page=v.open_scroll("agenda",ui.Box {h:.Fill,gap:10.0,pad:ui.Insets.all(12.0)})
+    if v.width()<340.0 {tool(mut v,s,t,"chat","arrow-left")}
+    if !a.error.is_empty() {v.text_box("problem",a.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))}
+    if !a.request.is_empty() {text(mut v,"wait",tr(s,"wait"),14.0,1,t.muted)}
+    else if a.editing {
+        if a.confirm {
+            text(mut v,"ask",tr(s,"cal-delete"),16.0,2,t.ink)
+            text(mut v,"title",a.title,14.0,1,t.ink)
+            button(mut v,t,"cal-yes",tr(s,"cal-yes"),true)
+        } else {
+            text(mut v,"title",tr(s,"event-title"),16.0,2,t.ink)
+            v.field("event-title",tr(s,"event-title"),a.title,spec(mut v,t),|move x:str| {Msg {key:"event-title",label:move x}})
+            if a.record.is_empty() {
+                text(mut v,"hint",tr(s,"event-time"),12.0,0,t.muted)
+                v.field("event-time",tr(s,"event-time"),a.time,spec(mut v,t),|move x:str| {Msg {key:"event-time",label:move x}})
+            }
+            button(mut v,t,"cal-save",tr(s,"cal-save"),true)
+            if !a.record.is_empty() {button(mut v,t,"cal-delete",tr(s,"cal-delete"),false)}
+        }
+        button(mut v,t,"cal-close",tr(s,"close"),false)
+    } else if a.entries.is_null() {button(mut v,t,"cal-retry",tr(s,"retry-access"),true)}
+    else {
+        let head=v.open_row("head",ui.Box {align:.Center,gap:6.0})
+        button(mut v,t,"cal-prev","‹",false)
+        text(mut v,"month",civil(a.first)[0..7],16.0,2,t.ink)
+        button(mut v,t,"cal-next","›",false)
+        v.end(move head)
+        let tabs=v.open_row("tabs",ui.Box {gap:6.0})
+        button(mut v,t,"cal-today",tr(s,"today"),false)
+        button(mut v,t,"cal-toggle",tr(s,if a.schedule {"month"} else {"schedule"}),false)
+        v.end(move tabs)
+        if !a.schedule {
+            let names=v.open_row("names",ui.Box {})
+            for i in 0u64..7 {
+                let col=v.open_row_ix(i,ui.Box {justify:.Center})
+                text(mut v,"weekday",weekday(s,i),10.0,1,t.muted)
+                v.end(move col)
+            }
+            v.end(move names)
+            let offset=(a.first/DAY_NS+3)%7
+            let count=(next_month(a.first)-a.first)/DAY_NS
+            for w in 0i64..6 {
+                if w*7>=count+offset {break}
+                let week=v.open_row("week-$w",ui.Box {gap:2.0})
+                for j in 0i64..7 {
+                    let i=w*7+j-offset
+                    if i<0 || i>=count {
+                        let blank=v.open_col("blank-$j",ui.Box {})
+                        v.end(move blank)
+                    } else {button(mut v,t,"cal-day-$i","${i+1}",a.first+i*DAY_NS==a.selected)}
+                }
+                v.end(move week)
+            }
+            text(mut v,"selected",civil(a.selected)[0..10],14.0,2,t.ink)
+        }
+        button(mut v,t,"cal-new",tr(s,"cal-new"),true)
+        let found=false
+        for i in 0..a.entries.len() {
+            let row=a.entries.at(i) ?? .Null
+            let start=std.time.parse_rfc3339(field(row,"startsAt")) ?? {continue}
+            let local=start.ns+VN_OFFSET
+            if !a.schedule && local/DAY_NS!=a.selected/DAY_NS {continue}
+            found=true
+            let entry=v.open_col_ix(i,ui.Box {gap:4.0,pad:ui.Insets.all(10.0),style:fill(mut v,t.raised,12.0)})
+            if (get(row,"editable").as_bool() ?? false) && !field(row,"recordId").is_empty() {v.on_click(click("cal-edit-$i",field(row,"title")))}
+            let stamp=civil(local)
+            text(mut v,"time",if get(row,"allDay").as_bool() ?? false {stamp[0..10].clone()} else {stamp.clone()},12.0,1,t.muted)
+            v.text_box("title",field(row,"title"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(15.0,1),color:.Some(t.ink)}))
+            v.end(move entry)
+        }
+        if !found {text(mut v,"none",tr(s,"none"),14.0,0,t.muted)}
+    }
+    v.end(move page)
+}

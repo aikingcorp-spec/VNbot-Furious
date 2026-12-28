@@ -135,6 +135,8 @@ priv fn update(mut s:State,e:Event)->bool {
     if action=="theme" {s.dark=!s.dark;return true}
     if !s.signed {return access_action(mut s,action,prefix,e)}
     if e.status==401 {
+        s.agenda=Agenda {}
+        s.page="chat"
         open_chat(mut s,"","")
         s.signed=false
         s.bots=.Null
@@ -142,6 +144,7 @@ priv fn update(mut s:State,e:Event)->bool {
         s.error=tr(s,"expired")
         return true
     }
+    if !s.demo && (action=="calendar" || action=="chat" || action.starts_with("cal-")) {return agenda_action(mut s,action,e)}
     if action=="collapse" {s.collapsed=!s.collapsed;return true}
     if action=="settings" || action=="search" || action=="new" {
         s.panel=if s.panel==action {""} else {action.clone()}

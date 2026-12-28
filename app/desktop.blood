@@ -119,6 +119,7 @@ priv fn run() -> u8 needs { ui.WindowHost, std.sys.Process, std.sys.Clock, std.s
         let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0, 32)
         if !sh.poll_inputs_with(wait, mut into, mut w, mut s, ui.OutlineText {}, draw, on) { break }
         s.now = std.sys.Clock.now()
+        s.wall=std.sys.Clock.wall().ns
         cloud_pump(mut web,mut token,mut s)
         let events=std.mem.take(mut s.pending)
         let changed=false

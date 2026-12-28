@@ -132,10 +132,10 @@ priv fn tool(mut v:ui.View<Msg>,s:State,t:Theme,key:str,glyph:str) {
 
 priv fn navigation(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool) {
     let rail=v.open_col("rail",ui.Box {w:.Fixed(t.rail-1.0),h:.Fill,align:.Center,gap:6.0,pad:ui.Insets.xy(0.0,8.0),style:fill(mut v,t.side,0.0)})
-    if s.demo {
+    if s.demo || !s.space.is_empty() {
         tool(mut v,s,t,"chat","messages-square")
         tool(mut v,s,t,"calendar","calendar")
-        tool(mut v,s,t,"collections","table-2")
+        if s.demo {tool(mut v,s,t,"collections","table-2")}
     }
     if wide && s.collapsed && s.page=="chat" {tool(mut v,s,t,"collapse","panel-left")}
     v.end(move rail)
@@ -243,9 +243,9 @@ priv fn draw(s:State,mut v:ui.View<Msg>) {
     if !s.signed {login(mut v,s,t)}
     else {
         let show=if wide {!s.collapsed} else {s.bot.is_empty()}
-        let rail=if s.page=="calendar" && v.width()<340.0 {0.0f32} else if (s.demo || (wide && s.collapsed)) && (wide || show || s.page!="chat") {t.rail} else {0.0f32}
+        let rail=if s.page=="calendar" && v.width()<340.0 {0.0f32} else if (wide || show || s.page!="chat") {t.rail} else {0.0f32}
         if rail>0.0 {navigation(mut v,s,t,wide)}
-        if s.page=="calendar" {calendar(mut v,s,t)}
+        if s.page=="calendar" {if s.demo {calendar(mut v,s,t)} else {agenda_view(mut v,s,t)}}
         else if s.page=="collections" {samples(mut v,s,t)}
         else {
             let width=if wide {t.sidebar} else {v.width()-rail}
