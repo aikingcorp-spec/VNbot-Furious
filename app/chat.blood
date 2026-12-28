@@ -30,7 +30,7 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     v.space()
     let chip=v.open_row("chip",ui.Box {w:.Hug,h:.Fixed(36.0),align:.Center,pad:ui.Insets {left:4.0,right:14.0},gap:4.0,style:v.style(ui.Style {bg:.Some(t.raised),border_w:1.0,border:.Some(t.line),radius:t.radius})})
     let avatar=v.open_row("avatar",ui.Box {w:.Fixed(24.0),h:.Fixed(36.0),align:.Center,justify:.Center,style:v.style(ui.Style {scale:0.6})})
-    face(mut v,index,s.busy && !s.reduced,s.now)
+    face(mut v,index,true,s)
     v.end(move avatar)
     text(mut v,"title",elide(mut v,s.title,std.num.min(208.0,width-180.0),t.body),t.body,1,t.ink)
     v.end(move chip)

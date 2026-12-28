@@ -30,3 +30,18 @@ Bài đo dùng `?bench=200` để lặp tin mẫu, phát một sự kiện cuộ
 trong 60 khung và so sánh ảnh trước, sau. Khoảng cách giữa hai lần gọi
 `requestAnimationFrame` bao gồm thời gian chờ màn hình. Khung đầu chưa
 nhất thiết có đủ tin nhắn. Chưa đo trên mạng di động hay thiết bị cầm tay.
+
+## Chuyển động linh vật trong VNBot Furious
+
+Đo trên trang mẫu có ba bot ở 1280 × 800, Chromium dùng Canvas 2D, tắt GPU. Bản trước là `1d54659`. Mỗi ô là một lần đo 3,5 giây, bắt đầu 400 ms sau khi ô nhập hiện ra hoặc sau khi nhấn Enter. Mẫu nghỉ có cả cuối lời chào và các lần chớp mắt.
+
+| Trạng thái | Lần vẽ/giây trước | Lần vẽ/giây sau | CPU ước tính trước | CPU ước tính sau |
+| --- | ---: | ---: | ---: | ---: |
+| Nghỉ | 0 | 4,9 | 0,04% | 8,94% |
+| Đang trả lời | 26,3 | 17,4 | 23,48% | 15,31% |
+
+Đếm số lần gọi `paint(frame)` trên toàn trang. CPU ước tính bằng độ tăng `TaskDuration` của Chromium qua DevTools chia cho thời gian đo. Đây là tỷ lệ thời gian luồng chính bận, không đo tổng CPU của mọi tiến trình. Máy dùng chung nên số đo ngắn có thể dao động.
+
+Bản cũ đứng yên khi nghỉ. Bản mới lấy tám mẫu cho mỗi nhịp thở 4,8 giây và hẹn giờ riêng cho chớp mắt. Sau 45 giây không tương tác, linh vật ngủ và không hẹn vẽ tiếp. Khi bật giảm chuyển động hoặc mô phỏng trang ẩn, mỗi lần quan sát 1,1 giây đều ghi nhận 0 lần vẽ.
+
+Lời chào 720 ms và thời gian chờ ngủ 45 giây là lựa chọn cho bản thử. Khi người dùng đang soạn tin, linh vật hạ mí chờ. Trước khi có chữ trả về, linh vật nhìn lên suy nghĩ. Khi có chữ, mắt chuyển xuống theo nhịp viết. Sau khi xong, mắt trở về tư thế nghỉ trong 1,4 giây.

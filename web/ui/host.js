@@ -987,7 +987,7 @@ export async function start(opts = {}) {
     try {
       if (type === ev.key) lastInputWasPointer = false
       lastStepNow = now
-      frame = ui.step(now, type, mods, a, b)
+      frame = ui.step(now, type, mods, a, b, motion.matches, document.hidden)
       if (frame.quit) {
         setText('status', 'Closed')
         setText('counter', `${++serial} · closed`)
@@ -1016,8 +1016,6 @@ export async function start(opts = {}) {
     clearSchedule()
     if (frame.wakeup.kind === 'now') {
       raf = requestAnimationFrame(() => { raf = 0; send() })
-    } else if (!motion.matches && frame.controls.some(c=>c.name==='Dừng')) {
-      timer = setTimeout(() => { timer = 0; send() }, 33)
     } else if (frame.wakeup.kind === 'at') {
       const waitMs = clampTimeoutMs(frame.wakeup.deadline - performance.now())
       timer = setTimeout(() => { timer = 0; send() }, waitMs)
@@ -1129,6 +1127,8 @@ export async function start(opts = {}) {
       releasePointer()
       send(ev.cancel)
     }
+    listen(document, 'visibilitychange', () => send())
+    listen(motion, 'change', () => send())
     listen(surface, 'pointerdown', e => {
       if (tornDown) return
       lastInputWasPointer = true

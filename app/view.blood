@@ -3,10 +3,10 @@ namespace bloodbot
 @derive(Copy)
 priv struct Theme { bg: ui.Color, ink: ui.Color, muted: ui.Color, line: ui.Color, side:ui.Color, raised: ui.Color, active: ui.Color, user: ui.Color, accent:ui.Color, row:f32=58.0, control:f32=40.0, radius:f32=20.0, body:f32=15.0, rail:f32=52.0, sidebar:f32=316.0 }
 priv fn gray(n: u8) -> ui.Color { ui.Color.srgb(n, n, n, 1.0) }
+priv const BOT_COLORS: [[u8;3];8] = [[103,118,61],[108,118,61],[162,146,123],[78,91,128],[163,111,111],[29,126,121],[178,48,42],[143,106,13]]
 priv fn bot_color(index:u64)->ui.Color {
-    if index%3==1 {ui.Color.srgb(108,118,61,1.0)}
-    else if index%3==2 {ui.Color.srgb(163,111,111,1.0)}
-    else {ui.Color.srgb(162,146,123,1.0)}
+    let c=BOT_COLORS[index%8]
+    ui.Color.srgb(c[0],c[1],c[2],1.0)
 }
 priv fn theme(dark: bool) -> Theme {
     if dark { Theme { bg: gray(22), ink: gray(247), muted: gray(163), side:gray(14), line: gray(44), raised: gray(31), active: ui.Color.srgb(35,37,26,1.0), user:bot_color(0), accent:ui.Color.srgb(147,164,96,1.0) } }
@@ -159,7 +159,7 @@ priv fn roster(mut v:ui.View<Msg>,s:State,t:Theme,width:f32) {
         found=true
         let item=v.open_row_ix(i,ui.Box {h:.Fixed(t.row),align:.Center,gap:12.0,pad:ui.Insets.xy(12.0,0.0),style:v.style(ui.Style {radius:16.0,bg:.Some(if s.bot==id {t.active} else {t.side}),hover_bg:.Some(t.line)})})
         v.on_click(click("bot:$id",""))
-        face(mut v,i,s.busy && s.bot==id && !s.reduced,s.now)
+        face(mut v,i,s.bot==id,s)
         let info=v.open_col("info",ui.Box {gap:6.0})
         let line=v.open_row("line",ui.Box {align:.Center})
         text(mut v,"name",elide(mut v,name,width-144.0,13.0),13.0,1,t.ink)
