@@ -25,7 +25,10 @@ jobs:
           systemctl --user start dbus.socket
           echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
           cat /sys/fs/cgroup/cgroup.controllers
-          command -v bwrap
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://mirrors.edge.kernel.org/ubuntu/pool/main/b/bubblewrap/bubblewrap_0.9.0-1ubuntu0.3_amd64.deb -o bwrap.deb
+          echo "2461f1beee9cb04c8942739fe1a2b37e7b7c2a3d518f0779dc75f9245baa3094  bwrap.deb" | sha256sum -c -
+          sudo dpkg -i bwrap.deb
           if ! bwrap --unshare-user --ro-bind / / true; then
             sudo tee /etc/apparmor.d/gate-bwrap <<'PROFILE'
           abi <abi/4.0>,
