@@ -17,7 +17,7 @@ This is only the interface. Bots, data and AI stay on the [VNBot](https://github
 
 1. Vietnamese, the VNBot logo and mascots, and every icon.
 2. Trim it to sign-in, the bot list and the chat.
-3. **A gate written in [Rattle](https://github.com/anthropics/rattle)** (Linux x86-64 only): a small program between the app and the server that checks what arrives before the app reads it. The aim is a proof that damaged data cannot crash it.
+3. Put the **gate written in [Rattle](https://github.com/anthropics/rattle)** in front of a test server. The first version works, see [docs/gate.md](docs/gate.md): no input can crash it, and that is proved.
 4. Windows and macOS.
 
 ## Build on Linux

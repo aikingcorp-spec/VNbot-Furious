@@ -17,7 +17,7 @@ App này chỉ là phần giao diện. Bot, dữ liệu và AI vẫn nằm trên
 
 1. Tiếng Việt, logo và linh vật VNBot, đủ biểu tượng.
 2. Rút gọn còn đăng nhập, danh sách bot và khung chat.
-3. **Cổng kiểm bằng [Rattle](https://github.com/anthropics/rattle)** (chỉ Linux x86-64): một chương trình nhỏ đứng giữa app và máy chủ, kiểm dữ liệu nhận về trước khi app đọc. Mục tiêu là chứng minh được rằng dữ liệu hỏng không làm nó sập.
+3. Gắn **cổng kiểm bằng [Rattle](https://github.com/anthropics/rattle)** trước máy chủ thử. Bản đầu đã chạy, xem [docs/gate.md](docs/gate.md): dữ liệu gì vào cũng không làm nó sập, và điều đó có chứng minh.
 4. Bản cho Windows và Mac.
 
 ## Tự dựng trên Linux

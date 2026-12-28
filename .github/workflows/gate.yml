@@ -1,7 +1,8 @@
 name: VNBot Furious gate
 on:
   push:
-    branches: [gate]
+    branches: [main, gate]
+    paths: ["gate/**", ".github/workflows/gate.yml"]
   pull_request:
     paths: ['gate/**', '.github/workflows/gate.yml']
 permissions:
