@@ -1,8 +1,6 @@
 namespace bloodbot
 
-// Blood's tls package warns against production use. Only the opt-in
-// cloud path uses macOS curl for verified HTTPS. No shell, config files,
-// redirects, credentials in argv or inherited proxy/CA configuration.
+// Keep credentials on stdin and use the system trust store for HTTPS.
 priv struct CloudCall {
     child:std.sys.IoChild, flight:Flight
     head:Vec<u8>=[], candidate:str=""
@@ -20,13 +18,12 @@ priv fn cloud_open(r:Request, token:str,origin:str) -> Option<CloudCall> needs {
     if !token.is_empty() {config.push("header = ${quote("Authorization: Bearer $token")}\n")}
     if !r.space.is_empty() {config.push("header = ${quote("x-rakazo-space-id: ${r.space}")}\n")}
     if r.path.ends_with("/subscribe") {config.push("header = \"Accept: text/event-stream\"\n")}
-    if r.path=="/api/auth/sign-up/email" {config.push("header = \"x-rakazo-signup-surface: desktop\"\n")}
-    if !auth_get(r.path) {config.push("data-raw = ${quote(r.body)}\n")}
+    if r.path!="/api/auth/capabilities" {config.push("data-raw = ${quote(r.body)}\n")}
     let child=std.sys.spawn_io(cmd,std.sys.SpawnOptions.piped()) ?? {return .None}
     let bytes=std.bytes.of_str(config)
     if (try child.write_all(bytes.view_of())) is .Err(_) {child.abort();return .None}
     child.close_stdin()
-    .Some(CloudCall {child:move child,flight:Flight {key:r.key.clone(),ticket:http.ReactorTicket {slot:0,gen:0}}})
+    .Some(CloudCall {child:move child,flight:Flight {key:r.key.clone()}})
 }
 
 priv fn cloud_read(mut call:CloudCall,mut events:Vec<Event>) -> str {
@@ -91,16 +88,99 @@ priv fn cloud_pump(mut calls:Vec<CloudCall>,mut token:str,mut s:State) needs {st
             token=c.candidate.clone()
             if token.is_empty() {status=202}
         }
-        if key.ends_with("/live") || key.ends_with("/notices") {if status==200 {status=0}}
+        if key.ends_with("/live") {if status==200 {status=0}}
         s.pending.push(Event {action:key.clone(),status,value:response_value(c.flight)})
     }
     let batch=take_batch(mut s)
     for r in batch {
-        let call=cloud_open(r,if s.signed || r.key=="bye" {token.clone()} else {""},s.origin)
-        if r.key=="bye" {token=""}
+        let call=cloud_open(r,if s.signed {token.clone()} else {""},s.origin)
         match move call {
             .Some(c)=>calls.push_linear(move c)
             .None=>s.pending.push(Event {action:r.key.clone(),status:0,value:""})
         }
     }
 }
+priv fn run() -> u8 needs { ui.WindowHost, std.sys.Process, std.sys.Clock, std.sys.Env } {
+    let lang=std.sys.Env.var("LC_ALL") ?? std.sys.Env.var("LC_MESSAGES") ?? std.sys.Env.var("LANG") ?? ""
+    let s=State {en:lang.lower().starts_with("en"),server_input:std.sys.Env.var("VNBOT_FURIOUS_SERVER") ?? ""}
+    if !s.server_input.is_empty() {let _=server_action(mut s,"use-server")}
+    let sh=ui.Window.open(1120.0,740.0,"VNBot Furious",.Light,.Standard {})
+    if !sh.is_open() {return 3}
+    defer sh.close()
+    let _=sh.set_min_size(380.0,510.0)
+    let web=Vec.new_linear<CloudCall>()
+    let token = ""
+    let w = ui.Scene.open<Msg>(512, 1120.0, 740.0)
+    let ev = std.buf.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let dark = false
+    let wait: u64 = 0
+    loop {
+        let into: [ui.engine.HostEvent] = std.buf.slice_mut<ui.engine.HostEvent>(mut ev, 0, 32)
+        if !sh.poll_inputs_with(wait, mut into, mut w, mut s, ui.OutlineText {}, draw, on) { break }
+        s.now = std.sys.Clock.now()
+        cloud_pump(mut web,mut token,mut s)
+        let events=std.mem.take(mut s.pending)
+        let changed=false
+        for event in events {if update(mut s,event) {changed=true}}
+        if !s.signed {token=""}
+        if s.retry_at>0 && s.now>=s.retry_at {
+            s.retry_at=0
+            if s.bot.is_empty() {rpc(mut s,"list","spaces/list","")} else {refresh(mut s)}
+        }
+        if dark!=s.dark {
+            dark=s.dark
+            let _=sh.set_theme(if dark {.Dark} else {.Light})
+        }
+        let x=340.0f32
+        let prev=if w.scroll_range(x,260.0) is .Some(r) {r.most} else {0.0f32}
+        let offset=w.scroll_of(ui.key("window").child("root").child("chat").child("history"))
+        if changed {w.invalidate()}
+        let kind=w.step_host_with(s,mut sh,draw)
+        if changed && !s.bot.is_empty() && (s.scroll!=0 || offset+4.0>=prev) {
+            let dy=if s.scroll==2 {
+                if w.scroll_range(x,260.0) is .Some(r) {r.most-prev} else {0.0f32}
+            } else {1000000.0f32}
+            w.input_with(mut s,.Wheel {x,y:260.0,dy},draw,on)
+            let next=w.step_host_with(s,mut sh,draw)
+            if !(next is .Idle) {kind=.Paint}
+        }
+        if !(kind is .Idle) || sh.has_pending_submit() || sh.needs_active_disarm(w.wants_frame()) {
+            let _=sh.present(mut w,kind,w.wants_frame())
+        }
+        s.scroll=0
+        wait=if !s.out.is_empty() || !s.pending.is_empty() {0} else if w.wants_frame() || web.len()>1 || s.checking || s.signing {6} else {32}
+    }
+    for call in move web {call.child.abort()}
+    0
+}
+
+pub fn main()->u8 {
+    provide {std.sys.Host,ui.WindowHost,ui.desktop.DesktopSys} {
+        std.sys.Process.ignore_sigpipe()
+        run()
+    }
+}
+priv struct Flight {
+    key: str, status: u64 = 0
+    bytes: Vec<u8> = [], parser: http.SseParser = http.SseParser.new()
+}
+priv fn receive(mut f: Flight, chunk: http.ClientBodyChunk, mut inbox: Vec<Event>) -> bool {
+    if f.status == 200 && f.key.ends_with("/live") {
+        // Even if the parser rejects the final bytes, the subscription has ended.
+        if chunk.done { f.status = 0 }
+        let at: u64 = 0
+        while at<chunk.data.len() {
+            let .Ok(msg) = try f.parser.step(chunk.data.view_of(), mut at) else { return false }
+            if msg is .Some(item) { inbox.push(Event { action: f.key.clone(), value: item.data.clone(), status: 200 }) }
+        }
+    } else {
+        if f.bytes.len()+chunk.data.len()>16777216 { f.status = 0; return false }
+        for b in chunk.data { f.bytes.push(b) }
+    }
+    !chunk.done
+}
+
+priv fn response_value(f:Flight)->str {
+    std.text.from_utf8(f.bytes) ?? ""
+}
+
