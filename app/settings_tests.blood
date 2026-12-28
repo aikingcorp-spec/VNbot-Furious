@@ -1,0 +1,29 @@
+namespace bloodbot
+
+test "only a Space manager can request an invitation and a refusal is visible" {
+    let s=State {signed:true,page:"settings",space:"test"}
+    s.prefs.section="pref-space"
+    let invite=Event {action:"pref-invite",value:"",status:0}
+    assert !update(mut s,invite)
+    assert s.out.is_empty()
+    s.prefs.manage=true
+    assert update(mut s,invite)
+    assert s.out[0].path=="/rpc/spaces/invites/create"
+    assert update(mut s,Event {action:"0/pref-invite-1",value:"",status:403})
+    assert s.prefs.error==tr(s,"denied") && s.prefs.invite.is_empty()
+}
+
+test "memory index survives delete actions and edits carry the loaded revision" {
+    let s=State {signed:true,page:"settings",space:"test"}
+    s.prefs.section="pref-memory"
+    s.prefs.data=std.json.Value.parse(r#"[{"id":"a","path":"MEMORY.md","content":"One","revision":5}]"#)?
+    assert memory_action(mut s,"pref-doc-0")
+    assert !memory_action(mut s,"pref-memory-remove")
+    assert !memory_action(mut s,"pref-memory-delete")
+    assert s.out.is_empty()
+    s.prefs.editor.content="Two"
+    assert memory_action(mut s,"pref-memory-save")
+    let input=get(std.json.Value.parse(s.out[0].body)?,"json")
+    assert field(input,"content")=="Two"
+    assert get(input,"expectedRevision").encode()=="5"
+}

@@ -61,6 +61,7 @@ export function transport(reply) {
     try {
       if (path==="local:appearance") return localStorage.setItem("vnbot-furious.appearance",JSON.stringify(input))
       if (path==='local:pick') return pickFile(file=>upload(file,generation))
+      if (path==="local:invite-copy") { await navigator.clipboard.writeText(input); return emit({}) }
       if (path==='local:copy') return await navigator.clipboard.writeText(input)
       if (path==='local:link') {
         if (/^https?:\/\//i.test(input)) window.open(input,'_blank','noopener,noreferrer')

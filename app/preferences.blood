@@ -1,6 +1,7 @@
 namespace bloodbot
 
 priv struct Preferences {
+    manage:bool=false, invite:str="", copied:bool=false
     usage:UsageFilter=UsageFilter {}
     editor:MemoryEditor=MemoryEditor {}
     expanded:bool=false, primary:std.json.Value=.Null
@@ -20,6 +21,9 @@ priv fn reset_pages(mut s:State) {
 
 priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     if key=="settings" || key=="pref-general" || key=="pref-space" {
+        s.prefs.manage=false
+        s.prefs.invite=""
+        s.prefs.copied=false
         if key=="settings" {s.prefs.filter=""}
         s.page="settings"
         s.prefs.section=if key=="settings" {""} else {key.clone()}
@@ -33,6 +37,20 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     }
     if key=="pref-device" {s.prefs.error=tr(s,"pref-storage");return true}
     if s.page!="settings" {return false}
+    if s.prefs.section=="pref-space" && s.prefs.manage && s.prefs.request.is_empty() {
+        if key=="pref-invite" && s.prefs.invite.is_empty() {
+            s.serial+=1
+            s.prefs.request="pref-invite-${s.serial}"
+            rpc(mut s,s.prefs.request,"spaces/invites/create","\"spaceId\":${quote(s.space)}")
+            return true
+        }
+        if key=="pref-copy" && !s.prefs.invite.is_empty() && s.browser {
+            s.serial+=1
+            s.prefs.request="pref-copy-${s.serial}"
+            s.out.push(Request {key:"${s.generation}/${s.prefs.request}",path:"local:invite-copy",body:quote(s.prefs.invite),space:s.space.clone()})
+            return true
+        }
+    }
     if s.browser && key.starts_with("pref-open-") && s.prefs.section=="pref-pages" {
         let pages=get(s.prefs.data,"items")
         for i in 0..pages.len() {
@@ -69,7 +87,17 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     }
     if key==s.prefs.request {
         s.prefs.request=""
+        if key.starts_with("pref-copy-") {
+            s.prefs.copied=e.status==200
+            if !s.prefs.copied {s.prefs.error=tr(s,"pref-copy-error")}
+            return true
+        }
         if e.status!=200 {s.prefs.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
+        if key.starts_with("pref-invite-") {
+            s.prefs.invite=field(get(std.json.Value.parse(e.value) ?? .Null,"json"),"url")
+            if s.prefs.invite.is_empty() {s.prefs.error=tr(s,"retry")}
+            return true
+        }
         if key.starts_with("pref-write-") {
             s.prefs.editor=MemoryEditor {}
             s.prefs.site=""
@@ -93,7 +121,9 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
             return true
         }
         if !key.starts_with("pref-people-") {s.prefs.data=get(std.json.Value.parse(e.value) ?? .Null,"json");return true}
-        s.prefs.people=get(get(std.json.Value.parse(e.value) ?? .Null,"json"),"members")
+        let members=get(std.json.Value.parse(e.value) ?? .Null,"json")
+        s.prefs.manage=get(members,"canManage").as_bool() ?? false
+        s.prefs.people=get(members,"members")
         return true
     }
     for i in 0..s.prefs.spaces.len() {

@@ -59,6 +59,7 @@ priv fn general_settings(mut v:ui.View<Msg>,s:State,t:Theme) {
 }
 
 priv fn space_settings(mut v:ui.View<Msg>,s:State,t:Theme) {
+    copy_line(mut v,"info",tr(s,"pref-space-info"),t.muted)
     let spaces=card(mut v,t,"spaces")
     copy_line(mut v,"current",s.prefs.name,t.ink,15.0,2)
     for i in 0..s.prefs.spaces.len() {
@@ -67,11 +68,17 @@ priv fn space_settings(mut v:ui.View<Msg>,s:State,t:Theme) {
     }
     v.end(move spaces)
     section(mut v,t,"people",tr(s,"people"))
+    if s.prefs.manage && s.prefs.request.is_empty() && s.prefs.error.is_empty() {
+        if s.prefs.invite.is_empty() {action_button(mut v,t,"pref-invite",tr(s,"pref-invite"),.Secondary,"plus")}
+        else if s.browser {action_button(mut v,t,"pref-copy",tr(s,if s.prefs.copied {"pref-copied"} else {"pref-copy"}),.Secondary)}
+        else {copy_line(mut v,"invite",s.prefs.invite,t.ink)}
+    }
     if !s.prefs.request.is_empty() {copy_line(mut v,"wait",tr(s,"wait"),t.muted)}
     inline_error(mut v,s,t,s.prefs.error,"pref-space")
     for i in 0..s.prefs.people.len() {
         let person=s.prefs.people.at(i) ?? .Null
-        copy_line(mut v,"member-$i",field(person,"name"),t.ink)
+        let member=list_row(mut v,t,"member-$i","users",field(person,"name"),field(person,"email"))
+        v.end(move member)
     }
 }
 
