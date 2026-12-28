@@ -45,3 +45,14 @@ test "record editor preserves unrelated cells and sends dates and choices in ser
     assert update(mut s,Event {action:s.out[0].key.clone(),status:403,value:""})
     assert s.library.form.active && !s.library.error.is_empty()
 }
+
+test "weekday edits submit the new schedule without changing activation" {
+    let s=State {signed:true,page:"jobs"}
+    s.jobs.item=std.json.Value.parse(r#"{"id":"job","name":"Report","prompt":"Summarise","crons":["30 9 * * *"]}"#)?
+    assert update(mut s,Event {action:"job-edit",status:0,value:""})
+    assert update(mut s,Event {action:"job-week",status:0,value:""})
+    assert update(mut s,Event {action:"job-save",status:0,value:""})
+    let data=get(std.json.Value.parse(s.out[0].body)?,"json")
+    assert ((get(data,"crons").at(0) ?? .Null).as_str() ?? "") == "30 09 * * 1-5"
+    assert get(data,"active").is_null()
+}
