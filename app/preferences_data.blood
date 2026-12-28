@@ -15,8 +15,6 @@ priv fn pref_path(key:str)->str {
 priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
     let section=s.prefs.section
     let data=s.prefs.data
-    text(mut v,"section",tr(s,section),17.0,2,t.ink)
-    button(mut v,t,"settings",tr(s,"close"),false)
     if !s.prefs.request.is_empty() {text(mut v,"wait",tr(s,"wait"),14.0,1,t.muted);return}
     if !s.prefs.error.is_empty() {
         v.text_box("problem",s.prefs.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))

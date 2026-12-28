@@ -6,6 +6,16 @@ priv fn failure(s:State,status:u64)->str {
 
 priv fn tr(s:State,key:str)->str {
     match key {
+        "pref-storage" => if s.en {"Allow browser storage to keep these settings."} else {"Hãy cho phép trình duyệt lưu dữ liệu để giữ cài đặt này."}
+        "pref-general" => if s.en {"General"} else {"Chung"}
+        "pref-account" => if s.en {"Account"} else {"Tài khoản"}
+        "pref-space" => if s.en {"Space"} else {"Không gian"}
+        "pref-language" => if s.en {"Language"} else {"Ngôn ngữ"}
+        "pref-dark" => if s.en {"Dark mode"} else {"Màu tối"}
+        "pref-search" => if s.en {"Search settings"} else {"Tìm trong cài đặt"}
+        "pref-look" => if s.en {"Appearance"} else {"Giao diện"}
+        "pref-machine" => if s.en {"Devices"} else {"Máy"}
+        "pref-other" => if s.en {"Other"} else {"Khác"}
         "denied" => if s.en {"Ask the Space owner for access."} else {"Bạn liên hệ chủ không gian để được cấp quyền nhé."}
         "lib-title" => if s.en {"Enter a title"} else {"Nhập tiêu đề"}
         "lib-new" => if s.en {"Add record"} else {"Thêm bản ghi"}

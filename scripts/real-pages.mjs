@@ -20,6 +20,16 @@ export async function checkPages({page,click,type,shot}) {
   await click('Trò chuyện')
   await request('Cài đặt','spaces/members/list')
   await shot('settings-light')
+  await click('Màu tối')
+  await page.locator('body.dark').waitFor()
+  await click('English')
+  await page.getByRole('button',{name:'Tiếng Việt',exact:true}).waitFor()
+  await page.reload()
+  await request('Settings','spaces/members/list')
+  assert.equal(await page.locator('body.dark').count(),1)
+  await click('Tiếng Việt')
+  await click('Màu sáng')
+  await page.locator('body.dark').waitFor({state:'detached'})
   for (const [label,path] of [
     ['Phê duyệt','approvalRules/effective'],['Bộ nhớ','memory/list'],
     ['Mức sử dụng','usage/summary'],['Ứng dụng đã kết nối','connections/list'],

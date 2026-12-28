@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build/browser dist-web
-cp app/{main,kit,pages,preferences_data,preferences,collections,routines,agenda,calendar,icons,face,tables,questions,bots,actions,mascots,view,chat,strings,client,server,access}.blood web/{advances.blood,text.blood,frame.blood,package.blood,package.lock} build/browser/
+cp app/{main,kit,settings,pages,preferences_data,preferences,collections,routines,agenda,calendar,icons,face,tables,questions,bots,actions,mascots,view,chat,strings,client,server,access}.blood web/{advances.blood,text.blood,frame.blood,package.blood,package.lock} build/browser/
 cp -R web/ui dist-web/
 cp web/*.js web/*.html dist-web/
 cd build/browser

@@ -929,7 +929,12 @@ export async function start(opts = {}) {
   const request = params.has('demo')
     ? demo((key,json)=>reply(key,{json},200),params.get('bench')==='200'?200:2)
     : transport(reply)
-  if (!params.has('demo')) reply('start',{origin:location.origin,en:navigator.language.startsWith('en')},200)
+  if (!params.has("demo")) {
+    let appearance
+    try { appearance = JSON.parse(localStorage.getItem("vnbot-furious.appearance")) }
+    catch { console.warn("VNBot Furious could not read display preferences") }
+    reply("start",{origin:location.origin,en:appearance?.en ?? navigator.language.startsWith("en"),dark:appearance?.dark === true},200)
+  }
 
   function clearSchedule() {
     if (raf) { cancelAnimationFrame(raf); raf = 0 }
