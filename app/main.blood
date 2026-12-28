@@ -15,7 +15,12 @@ priv struct Msg { key: str, label: str = "" }
 priv fn click(key: str, label: str) -> Msg { Msg { key: key.clone(), label: label.clone() } }
 priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     s.faces.active=s.now/1000000
+    if m.key.starts_with("tool-edit:") {
+        s.questions.values.insert(std.text.strip_prefix(m.key,"tool-edit:") ?? "",m.label.clone())
+        return move c
+    }
     match m.key {
+        "answer-text" => s.answer=m.label.clone()
         "query" => s.query=m.label.clone()
         "new-name" => s.new_name=m.label.clone()
         "draft" => s.draft=m.label.clone()
@@ -29,6 +34,9 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 
 priv struct Draft { text:str="", nonce:str="", request:str="" }
 priv struct State {
+    questions:Questions=Questions {}
+    options:std.json.Value=.Null, selected:str="", reply:str="", attachment:str="", filename:str="", failed:str="", activity:str="", answer:str=""
+    waiting:Set<str>=Set.new()
     faces:Faces=Faces {}
     day:u64=42
     page:str="chat", panel:str="", collapsed:bool=false, query:str="", new_name:str=""
@@ -37,7 +45,7 @@ priv struct State {
     generation:u64=0, now:u64=0, retry_at:u64=0, serial:u64=0
     pending:Vec<Event>=[], out:Vec<Request>=[], error:str=""
     space:str="", bots:std.json.Value=.Null, bot:str="", title:str=""
-    cursor:i64=-1, older:str="", rows:Vec<std.json.Value>=[], scroll:u8=0
+    read_seq:i64=-1, cursor:i64=-1, older:str="", rows:Vec<std.json.Value>=[], scroll:u8=0
     replies:Vec<LiveReply>=[], busy:bool=false, connected:bool=false
     drafts:Map<str,Draft>=Map.new(), draft:str="", nonce:str="", sent_payload:str="", sending:bool=false
 }

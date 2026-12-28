@@ -1,0 +1,63 @@
+namespace bloodbot
+
+priv fn bot_action(mut s:State,key:str)->bool {
+    if key=="manage" {
+        s.panel=if s.panel=="manage" {""} else {"manage"}
+        s.new_name=s.title.clone()
+    } else if key=="models" {
+        s.panel="models"
+        s.options=.Null
+        rpc(mut s,"catalog:models","models/list","")
+    } else if key=="rename" && !s.new_name.trim().is_empty() {
+        rpc(mut s,"updated","bots/update","${target(s)},\"name\":${quote(s.new_name.trim())}")
+    } else if key=="remove" {
+        s.panel="confirm"
+        s.options=.Null
+        rpc(mut s,"catalog:confirm","bots/removePreview",target(s))
+    } else if key=="confirm-remove" && s.panel=="confirm" && !s.options.is_null() {
+        rpc(mut s,"removed","bots/remove",target(s))
+    } else if key.starts_with("select:") {
+        for i in 0..s.options.len() {
+            if key!="select:$i" {continue}
+            let option=s.options.at(i) ?? .Null
+            let id=quote(field(option,"id"))
+            if s.panel=="models" {
+                rpc(mut s,"updated","bots/update","${target(s)},\"modelId\":$id,\"modelProvider\":${quote(field(option,"provider"))}")
+            } else if s.panel=="new" {
+                let name=if s.new_name.trim().is_empty() {field(option,"name")} else {s.new_name.trim()}
+                rpc(mut s,"template","bots/createFromTemplate","\"templateId\":$id,\"version\":${get(option,"version").encode()},\"name\":${quote(name)}")
+            }
+            return true
+        }
+        return false
+    } else {return false}
+    true
+}
+
+priv fn catalog(mut v:ui.View<Msg>,s:State,t:Theme,width:f32) {
+    let list=v.open_scroll("catalog",ui.Box {h:.Fixed(164.0),gap:5.0})
+    if s.options.is_null() {note(mut v,"wait",tr(s,"wait"),t.muted)}
+    else if s.options.len()==0 {note(mut v,"none",tr(s,"none"),t.muted)}
+    for i in 0..s.options.len() {
+        let item=s.options.at(i) ?? .Null
+        let label=field(item,if s.panel=="models" {"label"} else {"name"})
+        button(mut v,t,"select:$i",elide(mut v,label,width-52.0,14.0,1),false)
+    }
+    v.end(move list)
+}
+
+priv fn manage(mut v:ui.View<Msg>,s:State,t:Theme,width:f32) {
+    if s.panel=="manage" {
+        v.field("rename-input",tr(s,"name"),s.new_name,spec(mut v,t),|move x:str| {Msg {key:"new-name",label:move x}})
+        if !s.new_name.trim().is_empty() && s.new_name.trim()!=s.title {button(mut v,t,"rename",tr(s,"rename"),true)}
+        button(mut v,t,"models",tr(s,"models"),false)
+        button(mut v,t,"remove",tr(s,"remove"),false)
+    } else if s.panel=="models" {catalog(mut v,s,t,width)}
+    else if s.panel=="confirm" {
+        if s.options.is_null() {note(mut v,"wait",tr(s,"wait"),t.muted)}
+        else {
+            for i in 0..s.options.len() {text(mut v,"group-$i",field(s.options.at(i) ?? .Null,"name"),14.0,1,t.ink)}
+            button(mut v,t,"confirm-remove",tr(s,"confirm-remove"),true)
+        }
+    }
+}

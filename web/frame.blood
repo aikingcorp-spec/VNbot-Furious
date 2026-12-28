@@ -43,6 +43,7 @@ pub fn step_surface(
         s.surface.win.invalidate()
         h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
     }
+    if s.model.scroll==3 {s.follow=true;s.model.scroll=0}
     if s.follow && !s.model.bot.is_empty() {
         s.follow=false
         let x=s.width*0.7
@@ -190,7 +191,9 @@ pub fn response(handle:u64,data:[u8])->bool {
     let parts=raw.split("\n")
     if parts.len()!=3 {return false}
     if parts[0]=="start" {
-        s.model.origin=field(std.json.Value.parse(parts[2]) ?? .Null,"origin")
+        let startup=std.json.Value.parse(parts[2]) ?? .Null
+        s.model.origin=field(startup,"origin")
+        s.model.en=get(startup,"en").as_bool() ?? false
         s.model.checking=true
         s.model.out.push(Request {key:"0/restore",path:"/api/auth/get-session",body:"",space:""})
         s.surface.win.invalidate()

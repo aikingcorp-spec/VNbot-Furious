@@ -1,3 +1,5 @@
+import {portraits} from './portraits.js'
+import {pickFile, encodeFile, openFile} from "./files.js"
 export async function events(body, receive, touch) {
   let rest = ''
   for await (const chunk of body.pipeThrough(new TextDecoderStream('utf-8',{fatal:true}))) {
@@ -14,7 +16,22 @@ export async function events(body, receive, touch) {
 }
 
 export function transport(reply) {
+  const photos = portraits()
   const active = new Set()
+  let chat = false
+  async function upload(file,generation) {
+    try {
+      const json=await encodeFile(file)
+      if (!closed && generation===epoch) reply(generation+'/pick',{json},200)
+    } catch { if (!closed && generation===epoch) reply(generation+'/pick',{},400) }
+  }
+  function paste(event) {
+    const file=event.clipboardData?.files[0]
+    if (!chat || !file?.type.startsWith('image/')) return
+    event.preventDefault()
+    upload(file,epoch)
+  }
+  window.addEventListener('paste',paste)
   let retry, epoch = -1, user = '', closed = false
   const abort = () => { for (const c of active) c.abort() }
   const online = () => { clearTimeout(retry); reply('online',{},200) }
@@ -23,7 +40,7 @@ export function transport(reply) {
   async function request(key,path,input,space) {
     const generation = Number(key.split('/')[0])
     if (closed || generation < epoch) return
-    if (generation !== epoch) { epoch = generation; clearTimeout(retry); abort() }
+    if (generation !== epoch) { chat = path==='/rpc/threads/get'; epoch = generation; clearTimeout(retry); abort() }
     const controller = new AbortController()
     active.add(controller)
     const live = path.endsWith('/subscribe')
@@ -36,6 +53,13 @@ export function transport(reply) {
       if (!closed && epoch === generation) reply(key,data,status)
     }
     try {
+      if (path==='local:pick') return pickFile(file=>upload(file,generation))
+      if (path==='local:copy') return await navigator.clipboard.writeText(input)
+      if (path==='local:link') {
+        if (/^https?:\/\//i.test(input)) window.open(input,'_blank','noopener,noreferrer')
+        else emit({},400)
+        return
+      }
       touch()
       const headers = {'Accept':live?'text/event-stream':'application/json'}
       if (space) headers['x-rakazo-space-id'] = space
@@ -44,11 +68,15 @@ export function transport(reply) {
       const response = await fetch(path,{headers,credentials:'same-origin',mode:'same-origin',
         cache:'no-store',redirect:'error',signal:controller.signal,
         method:input?'POST':'GET',body:input?JSON.stringify(input):undefined})
-      if (!response.ok) return emit({},response.status)
+      if (!response.ok) {
+        if (live && response.status>=500) retry=setTimeout(online,3000)
+        return emit({},response.status)
+      }
       if (live) return await events(response.body,emit,touch)
       const data = response.status===204 ? {} : await response.json()
       if (closed || epoch !== generation) return
       if (path.startsWith('/api/auth/')) {
+        photos.clear()
         if (key.endsWith('/restore') || key.endsWith('/session')) {
           user = data?.user?.id || ''
           if (!user) return emit({},401)
@@ -61,10 +89,16 @@ export function transport(reply) {
         const current = data.json.current
         current.bots = [...current.bots,...current.groups.map(g=>({...g,group:true}))]
           .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||Date.parse(b.updatedAt)-Date.parse(a.updatedAt))
+        photos.list(current.bots)
         for (const bot of current.bots) {
+          const shape = /::shape_(\d+)$/.exec(bot.color)
+          let hash = 2166136261
+          for (const ch of 'vnbot-avatar/shape/v1/'+bot.id) hash = Math.imul(hash ^ ch.charCodeAt(0),16777619)
+          bot.mascot = shape ? Number(shape[1]) % (bot.avatarSet==='vnbot'?8:5) : (hash>>>0)%5
           bot.time = new Date(bot.updatedAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})
         }
       }
+      if (path==='/rpc/artifacts/get') return openFile(data.json)
       emit(data)
     } catch {
       emit({},0)
@@ -75,10 +109,13 @@ export function transport(reply) {
     }
     finally { clearTimeout(timeout); active.delete(controller) }
   }
+  request.paint = photos.paint
   request.close = () => {
+    photos.clear()
     closed = true
     clearTimeout(retry)
     abort()
+    window.removeEventListener('paste',paste)
     window.removeEventListener('offline',abort)
     window.removeEventListener('online',online)
   }

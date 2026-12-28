@@ -7,7 +7,7 @@ to exercise the demo and write screenshots to `build/`.
 
 The build stages the shared Blood screens, state and actions with a browser
 entry point. The demo responds to the client's RPC requests in memory.
-Reloading resets it. The page has no credentials or real server mode.
+Use ?demo for sample data. Otherwise serve beside VNBot with /api and /rpc at the origin root. See the repository README for the isolated server test.
 
 The MIT-licensed browser bridge and renderer come from Blood v0.0.25
 (`tools/ui-preview/frame.blood`, `pkg/ui/web/js`, `pkg/ui/linux/shaders.wgsl.inc`).

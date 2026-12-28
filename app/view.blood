@@ -189,7 +189,7 @@ priv fn sidebar(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     v.end(move mark)
     v.space()
     tool(mut v,s,t,"search",if s.panel=="search" {"x"} else {"search"})
-    if s.demo {tool(mut v,s,t,"new",if s.panel=="new" {"x"} else {"plus"})}
+    tool(mut v,s,t,"new",if s.panel=="new" {"x"} else {"plus"})
     v.end(move top)
     if s.panel=="search" {
         v.field("query",tr(s,if s.demo {"query"} else {"bots"}),s.query,spec(mut v,t),|move x:str| {Msg {key:"query",label:move x}})
@@ -197,13 +197,14 @@ priv fn sidebar(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
         v.field("name",tr(s,"name"),s.new_name,spec(mut v,t),|move x:str| {Msg {key:"new-name",label:move x}})
         v.on_key(.Enter,ui.Mods {},click("create",""))
         if !s.new_name.trim().is_empty() {button(mut v,t,"create",tr(s,"create"),true)}
+        if !s.demo {catalog(mut v,s,t,width)}
     }
     if s.bot.is_empty() {notice(mut v,s,t)}
     let group=v.open_row("group",ui.Box {h:.Fixed(34.0),align:.End,pad:ui.Insets.xy(10.0,0.0)})
     text(mut v,"personal",tr(s,"personal"),12.0,2,t.muted)
     v.end(move group)
     roster(mut v,s,t,width)
-    if s.browser && !s.demo && s.panel=="settings" {button(mut v,t,"signout",tr(s,"signout"),false)}
+    if !s.demo && s.panel=="settings" {button(mut v,t,"signout",tr(s,"signout"),false)}
     let foot=v.open_row("foot",ui.Box {align:.Center,gap:10.0})
     tool(mut v,s,t,"settings","")
     if s.panel=="settings" {
