@@ -8,7 +8,9 @@ This is only the interface. Bots, data and AI stay on the [VNBot](https://github
 
 ## What works
 
-- Sign in to a VNBot server, see your bots, open and read chats.
+- Choose a VNBot server and sign in with a password or email code when available.
+- Choose a bot, read and send messages, follow live replies and stop a reply.
+- Switch between light and dark. The app uses English on English systems and Vietnamese elsewhere.
 - Builds and runs on Linux x86-64.
 
 ## Next

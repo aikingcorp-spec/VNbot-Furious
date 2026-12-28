@@ -8,7 +8,9 @@ App này chỉ là phần giao diện. Bot, dữ liệu và AI vẫn nằm trên
 
 ## Đang có gì
 
-- Đăng nhập vào máy chủ VNBot, xem danh sách bot, mở và đọc các cuộc trò chuyện.
+- Chọn máy chủ VNBot, đăng nhập bằng mật khẩu hoặc mã qua email nếu máy chủ hỗ trợ.
+- Chọn bot, đọc và gửi tin nhắn, xem câu trả lời khi bot đang viết và dừng khi cần.
+- Dùng tiếng Việt hoặc tiếng Anh theo máy của bạn, chọn màu sáng hoặc tối.
 - Dựng và chạy được trên Linux x86-64.
 
 ## Sẽ làm
