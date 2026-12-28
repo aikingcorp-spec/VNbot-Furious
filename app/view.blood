@@ -1,11 +1,11 @@
 namespace bloodbot
 
 @derive(Copy)
-priv struct Theme { bg: ui.Color, ink: ui.Color, muted: ui.Color, line: ui.Color, raised: ui.Color, active: ui.Color, user: ui.Color }
+priv struct Theme { bg: ui.Color, ink: ui.Color, muted: ui.Color, line: ui.Color, raised: ui.Color, active: ui.Color, user: ui.Color, accent:ui.Color, row:f32=64.0, control:f32=36.0, radius:f32=18.0, body:f32=15.0, rail:f32=308.0 }
 priv fn gray(n: u8) -> ui.Color { ui.Color.srgb(n, n, n, 1.0) }
 priv fn theme(dark: bool) -> Theme {
-    if dark { Theme { bg: gray(10), ink: gray(247), muted: gray(163), line: gray(40), raised: gray(35), active: gray(35), user: gray(62) } }
-    else { Theme { bg: gray(255), ink: gray(23), muted: gray(111), line: gray(231), raised: gray(242), active: gray(230), user: gray(226) } }
+    if dark { Theme { bg: gray(22), ink: gray(247), muted: gray(163), line: gray(40), raised: gray(31), active: ui.Color.srgb(53,59,40,1.0), user: ui.Color.srgb(147,164,96,1.0), accent:ui.Color.srgb(147,164,96,1.0) } }
+    else { Theme { bg: gray(255), ink: gray(23), muted: gray(111), line: gray(231), raised: gray(242), active: ui.Color.srgb(221,224,211,1.0), user: ui.Color.srgb(109,124,61,1.0), accent:ui.Color.srgb(109,124,61,1.0) } }
 }
 
 priv fn text(mut v: ui.View<Msg>, key: str, value: str, pt: f32, face: u8, ink: ui.Color) {
@@ -17,15 +17,15 @@ priv fn fill(mut v: ui.View<Msg>, color: ui.Color, r: f32) -> ui.StyleId {
 }
 
 priv fn button(mut v: ui.View<Msg>, t: Theme, key: str, label: str, solid: bool) {
-    let style = v.style(ui.Style { radius: 12.0, bg: .Some(if solid { t.ink } else { t.active }), hover_bg: .Some(if solid { t.muted } else { t.line }) })
-    let b = v.open_row(key, ui.Box { h: .Fixed(36.0), justify: .Center, align: .Center, style })
+    let style = v.style(ui.Style { radius: t.radius, bg: .Some(if solid { t.accent } else { t.active }), hover_bg: .Some(if solid { t.muted } else { t.line }) })
+    let b = v.open_row(key, ui.Box { h: .Fixed(t.control), justify: .Center, align: .Center, style })
     v.on_click(click(key, label))
     text(mut v, "title", label, 14.0, 1, if solid { t.bg } else { t.ink })
     v.end(move b)
 }
 
 priv fn spec(mut v: ui.View<Msg>, t: Theme) -> ui.FieldSpec {
-    ui.FieldSpec { style: v.style(ui.Style { font: ui.Font.sized(15.0, 0), color: .Some(t.ink), bg: .Some(t.raised), radius: 10.0, pad: ui.Insets.xy(10.0, 6.0) }) }
+    ui.FieldSpec { style: v.style(ui.Style { font: ui.Font.sized(15.0, 0), color: .Some(t.ink), bg: .Some(t.raised), radius: t.radius, pad: ui.Insets.xy(10.0, 6.0) }) }
 }
 
 priv fn elide(mut v: ui.View<Msg>, value: str, limit: f32, pt: f32) -> str {
@@ -91,7 +91,7 @@ priv fn draw(s:State,mut v:ui.View<Msg>) {
     if !s.signed {login(mut v,s,t)}
     else {
         if wide || s.bot.is_empty() {
-            let rail=v.open_col("bots",ui.Box {w:.Fixed(if wide {280.0} else {v.width()}),h:.Fill,gap:12.0,pad:ui.Insets.xy(16.0,18.0),style:fill(mut v,t.raised,0.0)})
+            let rail=v.open_col("bots",ui.Box {w:.Fixed(if wide {t.rail} else {v.width()}),h:.Fill,gap:12.0,pad:ui.Insets.xy(16.0,18.0),style:fill(mut v,t.raised,0.0)})
             let top=v.open_row("top",ui.Box {align:.Center,h:.Fixed(36.0)})
             text(mut v,"brand","VNBot Furious",18.0,2,t.ink)
             v.space()
@@ -104,14 +104,18 @@ priv fn draw(s:State,mut v:ui.View<Msg>) {
                 let bot=s.bots.at(i) ?? .Null
                 let id=field(bot,"id")
                 let name=field(bot,"name")
-                let item=v.open_row_ix(i,ui.Box {h:.Fixed(54.0),align:.Center,gap:12.0,pad:ui.Insets.xy(12.0,0.0),style:v.style(ui.Style {radius:14.0,bg:.Some(if s.bot==id {t.bg} else {t.raised}),hover_bg:.Some(t.active)})})
+                let item=v.open_row_ix(i,ui.Box {h:.Fixed(t.row),align:.Center,gap:12.0,pad:ui.Insets.xy(12.0,0.0),style:v.style(ui.Style {radius:14.0,bg:.Some(if s.bot==id {t.active} else {t.raised}),hover_bg:.Some(t.active)})})
                 v.on_click(click("bot:$id",""))
-                let avatar=v.open_row("avatar",ui.Box {w:.Fixed(32.0),h:.Fixed(32.0),align:.Center,justify:.Center,style:fill(mut v,t.ink,16.0)})
-                let end=std.num.min(1u64,name.len())
-                while !name.is_char_boundary(end) {end+=1}
-                text(mut v,"initial",name[0..end],15.0,2,t.bg)
-                v.end(move avatar)
-                text(mut v,"name",elide(mut v,name,172.0,15.0),15.0,1,t.ink)
+                face(mut v,i,s.busy && s.bot==id && !s.reduced,s.now)
+                let info=v.open_col("info",ui.Box {gap:4.0})
+                let line=v.open_row("line",ui.Box {align:.Center})
+                text(mut v,"name",elide(mut v,name,148.0,t.body),t.body,2,t.ink)
+                v.space()
+                text(mut v,"time",field(bot,"time"),12.0,0,t.muted)
+                v.end(move line)
+                let preview=field(bot,"preview")
+                if !preview.is_empty() {text(mut v,"preview",elide(mut v,preview,184.0,13.0),13.0,0,t.muted)}
+                v.end(move info)
                 v.end(move item)
             }
             v.end(move list)

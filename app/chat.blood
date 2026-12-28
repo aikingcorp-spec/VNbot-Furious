@@ -2,26 +2,37 @@ namespace bloodbot
 
 priv fn bubble(mut v: ui.View<Msg>, t: Theme, key: str, body: str, user: bool, max: f32) {
     if body.is_empty() { return }
-    let font = ui.Font.sized(15.0, ui.FACE_REGULAR)
+    let font = ui.Font.sized(t.body, ui.FACE_REGULAR)
     let wide = body.len()>90 || body.contains("\n")
     let width = if wide { max } else { std.num.min(max, v.measure_text(body, font)+36.0) }
     let row = v.open_row(key, ui.Box { justify: if user { .End } else { .Start } })
     let b = v.open_col("bubble", ui.Box { w: .Fixed(width), pad: ui.Insets.xy(16.0, 12.0), style: fill(mut v, if user { t.user } else { t.raised }, 19.0) })
-    v.text_box("content", body, .Fill, .Hug, v.style(ui.Style { font, color: .Some(t.ink) }))
+    v.text_box("content", body, .Fill, .Hug, v.style(ui.Style { font, color: .Some(if user {t.bg} else {t.ink}) }))
     v.end(move b)
     v.end(move row)
 }
 
 priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool) {
-    let width=v.width()-(if wide {280.0} else {0.0})
+    let width=v.width()-(if wide {t.rail} else {0.0})
     let body=v.open_col("chat",ui.Box {h:.Fill,gap:12.0,pad:ui.Insets.xy(16.0,18.0)})
     let header=v.open_row("header",ui.Box {h:.Fixed(36.0),gap:12.0,align:.Center})
     if !wide {control(mut v,s,t,"back",false)}
-    text(mut v,"title",elide(mut v,s.title,width-240.0,18.0),18.0,2,t.ink)
+    v.space()
+    let chip=v.open_row("chip",ui.Box {w:.Hug,h:.Fixed(40.0),align:.Center,pad:ui.Insets.xy(10.0,0.0),gap:4.0,style:fill(mut v,t.raised,20.0)})
+    let index=0u64
+    for i in 0..s.bots.len() {if field(s.bots.at(i) ?? .Null,"id")==s.bot {index=i}}
+    face(mut v,index,s.busy && !s.reduced,s.now)
+    text(mut v,"title",elide(mut v,s.title,if wide {208.0} else {std.num.max(45.0,width-284.0)},t.body),t.body,2,t.ink)
+    v.end(move chip)
     v.space()
     control(mut v,s,t,"theme",false)
     v.end(move header)
     let list=v.open_scroll("history",ui.Box {h:.Fill,gap:12.0})
+    if s.demo {
+        let day=v.open_row("day",ui.Box {justify:.Center})
+        text(mut v,"today","Hôm nay",13.0,0,t.muted)
+        v.end(move day)
+    }
     if !s.older.is_empty() {button(mut v,t,"older",tr(s,"older"),false)}
     for i in 0..s.rows.len() {
         let row=s.rows[i]
@@ -29,14 +40,14 @@ priv fn chat(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool) {
         for j in 0..blocks.len() {
             let block=blocks.at(j) ?? .Null
             if field(block,"kind")=="text" {
-                bubble(mut v,t,"msg-$i-$j",field(block,"text"),field(row,"role")=="user",width*0.8)
+                bubble(mut v,t,"msg-$i-$j",field(block,"text"),field(row,"role")=="user",std.num.min(width*0.8,520.0))
             }
         }
     }
-    for reply in s.replies {bubble(mut v,t,"live-${reply.run}",reply.text,false,width*0.8)}
+    for reply in s.replies {bubble(mut v,t,"live-${reply.run}",reply.text,false,std.num.min(width*0.8,520.0))}
     v.end(move list)
     notice(mut v,s,t)
-    let composer=v.open_row("composer",ui.Box {h:.Fixed(44.0),gap:10.0,align:.Center})
+    let composer=v.open_row("composer",ui.Box {h:.Fixed(52.0),pad:ui.Insets.xy(8.0,0.0),style:fill(mut v,t.raised,26.0),gap:8.0,align:.Center})
     if s.sending {text(mut v,"wait",tr(s,"sending"),15.0,0,t.muted)}
     else {
         v.field("message",tr(s,"draft"),s.draft,spec(mut v,t),|move x:str| {Msg {key:"draft",label:move x}})

@@ -1,0 +1,28 @@
+namespace bloodbot
+
+priv fn trace(mut c:ui.canvas.Ctx,r:[f32;6],lift:f32,shut:bool) {
+    let rgb=MASCOT_INK[r[0].to_u64()]
+    let ink=ui.Color.srgb(rgb[0],rgb[1],rgb[2],1.0)
+    // The artwork spans about 210 of its 256 units; this fits it in the 36 point box.
+    let k=0.172f32
+    let eye=rgb[0]==0 && rgb[1]==0
+    let y=if eye && shut {r[5]-1.0} else {r[3]}
+    c.line(ui.canvas.Pt.new(18.0+(r[2]-128.0)*k,18.0+(y-127.0)*k-lift),ui.canvas.Pt.new(18.0+(r[4]-128.0)*k,18.0+(r[5]-127.0)*k-lift),ui.canvas.StrokeStyle {ink,width:r[1]*k,caps:1})
+}
+
+priv fn portrait(mut c:ui.canvas.Ctx,kind:u64,moving:bool,now:u64) {
+    let phase=if moving {(now%2400000000).to_f32()/2400000000.0} else {0.0f32}
+    let lift=std.f32.sin(phase*12.566)*1.0
+    let shut=phase>0.48 && phase<0.54
+    if kind==0 {
+        for i in 0..NON.len() {trace(mut c,NON[i],lift,shut)}
+    } else if kind==1 {
+        for i in 0..CHUNG.len() {trace(mut c,CHUNG[i],lift,shut)}
+    } else {
+        for i in 0..SEN.len() {trace(mut c,SEN[i],lift,shut)}
+    }
+}
+
+priv fn face(mut v:ui.View<Msg>,kind:u64,moving:bool,now:u64) {
+    v.canvas_static("face",ui.Size {w:36.0,h:36.0},|mut c| {portrait(mut c,kind%3,moving,now)})
+}
