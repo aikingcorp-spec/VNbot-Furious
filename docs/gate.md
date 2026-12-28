@@ -23,8 +23,12 @@ Trên stdout, bản tin hợp lệ giữ cả 4 byte đầu và nội dung. Khi 
 | 4 | Mở mảng hoặc đối tượng thứ 65 cùng lúc |
 | 5 | Chuỗi hoặc tên trường chứa ký tự bị cấm sau khi giải mã |
 
-Mã 5 áp dụng cho U+0000–001F, U+007F–009F, U+061C, U+200E–200F,
-U+202A–202E và U+2066–2069, kể cả dạng viết như `\n` hay `\u202e`.
+Tên trường không được chứa U+0000–001F, U+007F–009F, U+061C, U+200E–200F,
+U+202A–202E và U+2066–2069, kể cả khi viết bằng mã Unicode.
+Giá trị chuỗi có cùng quy tắc với hai ngoại lệ. Để gửi tin nhắn nhiều dòng,
+có thể dùng `\t`, `\n`, `\r` hoặc `\u0009`, `\u000a`, `\u000d`. Ba dấu chỉ hướng
+U+061C, U+200E và U+200F cũng được phép. Ký tự nối U+200D trong emoji
+được giữ nguyên. Tab và xuống dòng viết trực tiếp trong chuỗi vẫn sai JSON.
 Kiểm tra kích thước trước, rồi UTF-8, rồi báo lỗi đầu tiên khi đọc JSON.
 Không giới hạn độ lớn số và không loại tên trường trùng nhau.
 
