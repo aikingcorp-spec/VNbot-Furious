@@ -7,6 +7,10 @@ priv fn local_stamp(ns:i64)->str {
 priv fn routine_summary(s:State,item:std.json.Value)->str {
     let time=daily_clock(item)
     let summary=if time.is_empty() {tr(s,"custom-job")} else {"${tr(s,"daily")} $time"}
+    if time.is_empty() {
+        time=scheduled_clock(item,"1-5")
+        if !time.is_empty() {summary="${tr(s,"week-job")} · $time"}
+    }
     if !(get(item,"active").as_bool() ?? false) {return "$summary · ${tr(s,"paused-job")}"}
     let next=std.time.parse_rfc3339(field(item,"nextRunAt")) ?? {return "$summary · ${tr(s,"active-job")}"}
     let days=(next.ns+VN_OFFSET)/DAY_NS-(s.wall+VN_OFFSET)/DAY_NS

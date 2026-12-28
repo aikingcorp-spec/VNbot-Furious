@@ -63,6 +63,16 @@ priv fn tr(s:State,key:str)->str {
         "page-next" => if s.en {"Next"} else {"Xem tiếp"}
         "page-updated" => if s.en {"Updated"} else {"Cập nhật"}
         "data-back" => if s.en {"Back"} else {"Quay lại"}
+        "machine-boot" => if s.en {"Start"} else {"Bật máy"}
+        "machine-keepAwake" => if s.en {"Keep awake for 4 hours"} else {"Giữ máy thức 4 giờ"}
+        "machine-restart" => if s.en {"Restart"} else {"Khởi động lại"}
+        "machine-erase" => if s.en {"Erase computer"} else {"Xoá dữ liệu máy"}
+        "machine-warning-restart" => if s.en {"Unsaved work will be lost."} else {"Công việc chưa lưu sẽ mất."}
+        "machine-warning-erase" => if s.en {"Files will be lost forever."} else {"Tệp sẽ mất vĩnh viễn."}
+        "machine-signout" => if s.en {"All accounts will be signed out."} else {"Mọi tài khoản sẽ đăng xuất."}
+        "machine-refresh" => if s.en {"Refresh"} else {"Cập nhật"}
+        "machine-until" => if s.en {"Awake until"} else {"Máy thức đến"}
+        "lib-move" => if s.en {"Move to"} else {"Chuyển sang"}
         "lib-title" => if s.en {"Enter a title"} else {"Nhập tiêu đề"}
         "lib-new" => if s.en {"Add record"} else {"Thêm bản ghi"}
         "lib-delete" => if s.en {"Delete this record?"} else {"Xoá bản ghi này?"}

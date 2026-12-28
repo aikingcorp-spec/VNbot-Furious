@@ -21,10 +21,7 @@ priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
         button(mut v,t,section,tr(s,"retry-access"),false)
         return
     }
-    if section=="pref-computer" {
-        pair(mut v,t,"computer",s.title,tr(s,"computer-${field(data,"state")}"),false)
-        return
-    }
+    if section=="pref-computer" {machine_view(mut v,s,t);return}
     if section=="pref-pages" {reader_view(mut v,s,t);return}
     if section=="pref-usage" {
         pair(mut v,t,"runs",tr(s,"runs"),get(data,"runs").encode(),false)

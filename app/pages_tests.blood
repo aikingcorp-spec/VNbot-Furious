@@ -68,3 +68,17 @@ test "page preview reads in the selected Space and only opens after a separate c
     assert update(mut s,Event {action:"pref-reader-open",status:0,value:""})
     assert s.out[1].path=="local:page" && s.out[1].space=="space-a"
 }
+
+test "erase requires permission and confirmation for the current computer" {
+    let s=State {signed:true,page:"settings",bot:"bot"}
+    s.prefs.section="pref-computer"
+    s.prefs.data=std.json.Value.parse(r#"{"botId":"bot","computerId":"machine","state":"running","canErase":false}"#)?
+    assert !machine_action(mut s,"pref-machine-erase")
+    s.prefs.data=std.json.Value.parse(r#"{"botId":"bot","computerId":"machine","state":"running","canErase":true}"#)?
+    assert !machine_action(mut s,"pref-machine-confirm-erase")
+    assert machine_action(mut s,"pref-machine-erase")
+    assert s.out.is_empty()
+    assert machine_action(mut s,"pref-machine-confirm-erase")
+    assert s.out[0].path=="/rpc/computer/erase"
+    assert field(get(std.json.Value.parse(s.out[0].body)?,"json"),"expectedComputerId")=="machine"
+}

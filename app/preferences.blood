@@ -1,6 +1,7 @@
 namespace bloodbot
 
 priv struct Preferences {
+    machine_confirm:str=""
     expanded:bool=false, primary:std.json.Value=.Null
     site:str="", filter:str="", section:str="", data:std.json.Value=.Null
     spaces:std.json.Value=.Null, people:std.json.Value=.Null, name:str="", request:str="", error:str=""
@@ -32,7 +33,9 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     if key=="pref-device" {s.prefs.error=tr(s,"pref-storage");return true}
     if s.page!="settings" {return false}
     if s.browser && s.prefs.section=="pref-pages" && reader_action(mut s,key) {return true}
+    if s.prefs.section=="pref-computer" && key.starts_with("pref-machine-") {return machine_action(mut s,key)}
     if key=="pref-computer" && !s.bot.is_empty() && !s.group {
+        s.prefs.machine_confirm=""
         s.prefs.section=key.clone()
         s.prefs.data=.Null
         s.prefs.error=""

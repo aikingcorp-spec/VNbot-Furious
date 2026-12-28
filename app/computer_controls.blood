@@ -1,0 +1,68 @@
+namespace bloodbot
+
+priv fn machine_allowed(data:std.json.Value,op:str)->bool {
+    if get(data,"runsOnUserMachine").as_bool() ?? false {return false}
+    let state=field(data,"state")
+    if state.is_empty() || state=="booting" {return false}
+    let known= !field(data,"computerId").is_empty()
+    if op=="erase" {return known && (get(data,"canErase").as_bool() ?? false)}
+    if !(get(data,"canControl").as_bool() ?? true) {return false}
+    if get(data,"controlledByOther").as_bool() ?? false {return false}
+    if op=="boot" {return state=="stopped" || state=="suspended"}
+    if op=="keepAwake" {return known && state=="running"}
+    op=="restart" && known && (state=="running" || state=="error") && !(get(data,"forceRestartUnavailable").as_bool() ?? false)
+}
+
+priv fn machine_action(mut s:State,key:str)->bool {
+    if !s.prefs.request.is_empty() || s.bot.is_empty() || s.group {return false}
+    if key=="pref-machine-cancel" {s.prefs.machine_confirm="";return true}
+    let data=s.prefs.data
+    if field(data,"botId")!=s.bot {return false}
+    for op in ["boot","keepAwake","restart","erase"] {
+        if !machine_allowed(data,op) {continue}
+        if key!="pref-machine-$op" && key!="pref-machine-confirm-$op" {continue}
+        if op=="erase" || op=="restart" {
+            if key=="pref-machine-$op" {s.prefs.machine_confirm=op.clone();return true}
+            if s.prefs.machine_confirm!=op {return false}
+        }
+        let args=target(s)
+        let id=quote(field(data,"computerId"))
+        if op=="keepAwake" {args.push(",\"computerId\":$id,\"hours\":4")}
+        if op=="erase" || op=="restart" {args.push(",\"expectedComputerId\":$id")}
+        s.prefs.machine_confirm=""
+        s.prefs.error=""
+        s.serial+=1
+        s.prefs.request="pref-read-${s.serial}"
+        rpc(mut s,s.prefs.request,"computer/$op",args)
+        return true
+    }
+    false
+}
+
+priv fn machine_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let data=s.prefs.data
+    let confirm=s.prefs.machine_confirm
+    if !confirm.is_empty() {
+        let question=sheet(mut v,t,"confirm",tr(s,"machine-$confirm"))
+        copy_line(mut v,"warning",tr(s,"machine-warning-$confirm"),t.ink)
+        if confirm=="erase" {copy_line(mut v,"signout",tr(s,"machine-signout"),t.ink)}
+        sheet_actions(mut v,s,t,"pref-machine-cancel","pref-machine-confirm-$confirm",tr(s,"machine-$confirm"),.Destructive)
+        v.end(move question)
+        return
+    }
+    let status=card(mut v,t,"computer")
+    let row=list_row(mut v,t,"bot","monitor",s.title,tr(s,"computer-${field(data,"state")}"))
+    action_button(mut v,t,"pref-computer",tr(s,"machine-refresh"),.Quiet)
+    v.end(move row)
+    if (try std.time.parse_rfc3339(field(data,"awakeUntil"))) is .Ok(until) {
+        if until.ns>s.wall {copy_line(mut v,"awake","${tr(s,"machine-until")} ${local_stamp(until.ns)}",t.muted)}
+    }
+    if field(data,"botId")==s.bot {
+        for op in ["boot","keepAwake","restart","erase"] {
+            if !machine_allowed(data,op) {continue}
+            card_divider(mut v,t,"divider-$op")
+            action_button(mut v,t,"pref-machine-$op",tr(s,"machine-$op"),if op=="erase" {.Destructive} else {.Quiet})
+        }
+    }
+    v.end(move status)
+}

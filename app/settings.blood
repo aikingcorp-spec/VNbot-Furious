@@ -22,6 +22,7 @@ priv fn settings_nav(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,selected:str) 
     settings_link(mut v,s,t,"pref-models","cpu",selected)
     settings_link(mut v,s,t,"pref-memory","bookmark",selected)
     settings_link(mut v,s,t,"pref-rules","shield-check",selected)
+    if s.bots.len()>0 {settings_link(mut v,s,t,"jobs","calendar",selected)}
     if !s.bot.is_empty() && !s.group {
         if s.prefs.filter.is_empty() {copy_line(mut v,"devices",tr(s,"pref-machine"),t.muted,12.0,1)}
         settings_link(mut v,s,t,"pref-computer","monitor",selected)

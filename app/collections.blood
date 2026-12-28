@@ -72,6 +72,18 @@ priv fn library_action(mut s:State,key:str,e:Event)->bool {
         s.library.error=""
         s.library.confirm=false
     } else if key=="lib-board" {s.library.board=!s.library.board}
+    else if key.starts_with("lib-move-") && s.library.board && !item.is_null() && get(item,"archivedAt").is_null() {
+        let status=column(s.library.list,false)
+        let choices=get(status,"options")
+        for j in 0..choices.len() {
+            if key!="lib-move-$j" {continue}
+            let choice=choices.at(j) ?? .Null
+            let patch="${quote(field(status,"id"))}:${quote(field(choice,"id"))}"
+            library_rpc(mut s,"saved","records/save","$args,\"recordId\":${quote(field(item,"id"))},\"values\":{$patch}")
+            return true
+        }
+        return false
+    }
     else if key=="lib-edit" {
         s.library.title=field(get(item,"values"),field(column(s.library.list,true),"id"))
         let columns=get(s.library.list,"fields")
@@ -160,6 +172,17 @@ priv fn library_view(mut v:ui.View<Msg>,s:State,t:Theme) {
             action_button(mut v,t,"lib-archive",tr(s,"cal-yes"),.Destructive)
         } else if editable && !get(lib.item,"archivedAt").is_null() {action_button(mut v,t,"lib-restore",tr(s,"lib-restore"),.Primary)}
         else if editable {
+            if lib.board {
+                let status=column(lib.list,false)
+                let choices=get(status,"options")
+                section(mut v,t,"move",tr(s,"lib-move"))
+                for j in 0..choices.len() {
+                    let choice=choices.at(j) ?? .Null
+                    if field(choice,"id")!=field(values,field(status,"id")) {
+                        action_button(mut v,t,"lib-move-$j",field(choice,"label"),.Quiet)
+                    }
+                }
+            }
             action_button(mut v,t,"lib-edit",tr(s,"edit"),.Secondary)
             action_button(mut v,t,"lib-delete",tr(s,"cal-yes"),.Secondary)
         }
