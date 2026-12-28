@@ -1,0 +1,42 @@
+name: linux
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 30
+    steps:
+      - name: Install what the build needs
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl git unzip clang-19 lld-19 pkg-config \
+            libvulkan-dev libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-xkb-dev libxcb-cursor-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig-dev libfreetype-dev libharfbuzz-dev libdbus-1-dev libx11-xcb-dev
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Blood and wgpu-native
+        run: |
+          set -eu
+          mkdir -p /opt/blood /opt/wgpu && cd /tmp
+          curl -fsSLO https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz
+          curl -fsSLO https://github.com/anomalyco/blood/releases/download/v0.0.25/SHA256SUMS.txt
+          grep linux-x86_64 SHA256SUMS.txt | sha256sum -c
+          tar -xzf blood-0.0.25-linux-x86_64.tar.gz -C /opt/blood
+          curl -fsSLO https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip
+          unzip -q wgpu-linux-x86_64-release.zip -d /opt/wgpu
+          mkdir -p /usr/include/webgpu && find /opt/wgpu -name '*.h' -exec cp {} /usr/include/webgpu/ \;
+          cp /opt/wgpu/lib/libwgpu_native.so /usr/lib/x86_64-linux-gnu/ && ldconfig
+          dirname "$(find /opt/blood -maxdepth 2 -type f -name blood)" >> "$GITHUB_PATH"
+      - run: bash scripts/build-linux.sh
+      - name: Test
+        run: cd app && BLOOD_CC="$PWD/../build/cc" blood test
+      - uses: actions/upload-artifact@v5
+        with:
+          name: furious-linux-x86_64
+          path: build/furious

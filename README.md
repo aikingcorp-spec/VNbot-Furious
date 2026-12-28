@@ -1,6 +1,6 @@
-# VNBot Blood
+# Furious
 
-App VNBot siêu nhẹ, viết bằng [Blood](https://blood-lang.org/). **Bản thử nghiệm:** Blood còn rất mới, đừng dùng cho việc quan trọng. Hãy đăng nhập bằng tài khoản thử.
+**Furious** là app VNBot siêu nhẹ, viết bằng [Blood](https://blood-lang.org/). **Bản thử nghiệm:** Blood còn rất mới, đừng dùng cho việc quan trọng. Hãy đăng nhập bằng tài khoản thử.
 
 [English](README.en.md)
 

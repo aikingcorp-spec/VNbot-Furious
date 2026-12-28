@@ -1,6 +1,6 @@
-# VNBot Blood
+# Furious
 
-A very small VNBot client written in [Blood](https://blood-lang.org/). **Experimental:** Blood is still very new. Sign in with a test account and do not rely on it for real work.
+**Furious** is a very small VNBot client written in [Blood](https://blood-lang.org/). **Experimental:** Blood is still very new. Sign in with a test account and do not rely on it for real work.
 
 [Tiếng Việt](README.md)
 
