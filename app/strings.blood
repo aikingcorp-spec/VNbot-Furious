@@ -47,6 +47,12 @@ priv fn tr(s:State,key:str)->str {
         "pref-model-pick" => if s.en {"Choose a model"} else {"Chọn mô hình"}
         "pref-model-connect" => if s.en {"Connect on the web"} else {"Kết nối trên web"}
         "pref-models" => if s.en {"Models"} else {"Mô hình"}
+        "pref-all-bots" => if s.en {"All bots"} else {"Tất cả bot"}
+        "pref-all-models" => if s.en {"All models"} else {"Tất cả mô hình"}
+        "pref-period" => if s.en {"Period"} else {"Khoảng thời gian"}
+        "7d" => if s.en {"7 days"} else {"7 ngày"}
+        "30d" => if s.en {"30 days"} else {"30 ngày"}
+        "all" => if s.en {"All"} else {"Tất cả"}
         "pref-usage" => if s.en {"Usage"} else {"Mức sử dụng"}
         "pref-apps" => if s.en {"Connected apps"} else {"Ứng dụng đã kết nối"}
         "pref-rules" => if s.en {"Approvals"} else {"Phê duyệt"}

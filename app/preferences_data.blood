@@ -4,7 +4,6 @@ priv fn pref_path(key:str)->str {
     match key {
         "pref-pages" => "pages/list"
         "pref-memory" => "memory/list"
-        "pref-usage" => "usage/summary"
         "pref-apps" => "connections/list"
         "pref-models" => "models/list"
         "pref-rules" => "approvalRules/effective"
@@ -31,11 +30,7 @@ priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
         for i in 0..pages.len() {button(mut v,t,"pref-open-$i",field(pages.at(i) ?? .Null,"title"),false)}
         return
     }
-    if section=="pref-usage" {
-        pair(mut v,t,"runs",tr(s,"runs"),get(data,"runs").encode(),false)
-        if !get(data,"modelCalls").is_null() {pair(mut v,t,"calls",tr(s,"calls"),get(data,"modelCalls").encode(),false)}
-        return
-    }
+    if section=="pref-usage" {usage_view(mut v,s,t);return}
     if section=="pref-rules" {approval_view(mut v,s,t);return}
     if section=="pref-models" {model_view(mut v,s,t);return}
     if section=="pref-memory" {memory_view(mut v,s,t);return}

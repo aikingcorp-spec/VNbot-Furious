@@ -21,7 +21,7 @@ export async function checkPages({page,click,type,shot}) {
   await page.locator('body.dark').waitFor({state:'detached'})
   for (const [label,path] of [
     ['Phê duyệt','approvalRules/effective'],['Bộ nhớ','memory/list'],
-    ['Mức sử dụng','usage/summary'],['Ứng dụng đã kết nối','connections/list'],
+    ['Mức sử dụng','usage/breakdown'],['Ứng dụng đã kết nối','connections/list'],
     ['Trang','pages/list'],['Mô hình','models/list'],
   ]) {
     await request(label,path)

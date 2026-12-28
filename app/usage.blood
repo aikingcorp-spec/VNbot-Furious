@@ -1,0 +1,101 @@
+namespace bloodbot
+
+priv struct UsageFilter {
+    period:str="30d", model:str="", provider:str="", bot:str="", name:str="", menu:str=""
+}
+
+priv fn usage_action(mut s:State,key:str)->bool {
+    let filter=UsageFilter {period:s.prefs.usage.period.clone(),model:s.prefs.usage.model.clone(),provider:s.prefs.usage.provider.clone(),bot:s.prefs.usage.bot.clone(),name:s.prefs.usage.name.clone(),menu:s.prefs.usage.menu.clone()}
+    if key=="pref-usage" {filter=UsageFilter {}}
+    else if key=="pref-usage-bots" || key=="pref-usage-models" {
+        s.prefs.usage.menu=if filter.menu==key {""} else {key.clone()}
+        return true
+    } else if key=="pref-period-today" {filter.period="today"}
+    else if key=="pref-period-7d" {filter.period="7d"}
+    else if key=="pref-period-30d" {filter.period="30d"}
+    else if key=="pref-period-all" {filter.period="all"}
+    else if key=="pref-all-bots" {filter.bot="";filter.name=""}
+    else if key=="pref-all-models" {filter.model="";filter.provider=""}
+    else if key.starts_with("pref-pick-") {
+        let bots=filter.menu=="pref-usage-bots"
+        let rows=get(s.prefs.data,if bots {"bots"} else {"modelOptions"})
+        for i in 0..rows.len() {
+            if key!="pref-pick-$i" {continue}
+            let row=rows.at(i) ?? .Null
+            if bots {filter.bot=field(row,"id");filter.name=field(row,"name")}
+            else {filter.model=field(row,"model");filter.provider=field(row,"provider")}
+        }
+    } else {return false}
+    let args="\"range\":${quote(filter.period)},\"spaceId\":${quote(s.space)}"
+    if !filter.bot.is_empty() {args.push(",\"botId\":${quote(filter.bot)}")}
+    if !filter.model.is_empty() {args.push(",\"model\":${quote(filter.model)},\"provider\":${quote(filter.provider)}")}
+    filter.menu=""
+    s.prefs.usage=move filter
+    s.prefs.section="pref-usage"
+    s.prefs.error=""
+    s.serial+=1
+    s.prefs.request="pref-read-${s.serial}"
+    rpc(mut s,s.prefs.request,"usage/breakdown",args)
+    true
+}
+
+priv fn usage_select(mut v:ui.View<Msg>,s:State,t:Theme,bots:bool) {
+    let filter=s.prefs.usage
+    let key=if bots {"pref-usage-bots"} else {"pref-usage-models"}
+    let all=if bots {"pref-all-bots"} else {"pref-all-models"}
+    let value=if bots {filter.name.clone()} else {filter.model.clone()}
+    let block=v.open_col("filter-$key",ui.Box {gap:6.0})
+    copy_line(mut v,"label",tr(s,if bots {"back"} else {"pref-models"}),t.muted)
+    select_row(mut v,t,key,if value.is_empty() {tr(s,all)} else {elide(mut v,value,150.0,13.0)},filter.menu==key)
+    if filter.menu==key {
+        menu_item(mut v,t,all,tr(s,all),value.is_empty())
+        let rows=get(s.prefs.data,if bots {"bots"} else {"modelOptions"})
+        for i in 0..rows.len() {
+            let row=rows.at(i) ?? .Null
+            let label=field(row,if bots {"name"} else {"model"})
+            if !label.is_empty() {menu_item(mut v,t,"pref-pick-$i",label,label==value)}
+        }
+    }
+    v.end(move block)
+}
+
+priv fn usage_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let wide=v.width()>=740.0
+    if wide {
+        let filters=v.open_row("filters",ui.Box {gap:12.0})
+        usage_select(mut v,s,t,true)
+        usage_select(mut v,s,t,false)
+        v.end(move filters)
+    } else {
+        usage_select(mut v,s,t,true)
+        usage_select(mut v,s,t,false)
+    }
+    copy_line(mut v,"period",tr(s,"pref-period"),t.muted)
+    let tabs=segments(mut v,t,"periods")
+    for period in ["today","7d","30d","all"] {
+        segment(mut v,t,"pref-period-$period",tr(s,period),s.prefs.usage.period==period)
+    }
+    v.end(move tabs)
+    let totals=get(s.prefs.data,"totals")
+    let stats=v.open_row("totals",ui.Box {gap:10.0})
+    for name in ["runs","modelCalls"] {
+        let box=card(mut v,t,name)
+        copy_line(mut v,"name",tr(s,if name=="runs" {"runs"} else {"calls"}),t.muted)
+        copy_line(mut v,"value",get(totals,name).encode(),t.ink,17.0,2)
+        v.end(move box)
+    }
+    v.end(move stats)
+    let models=get(s.prefs.data,"models")
+    let head=table_row(mut v,t,"header",true)
+    copy_line(mut v,"model",tr(s,"pref-models"),t.muted)
+    text(mut v,"calls",tr(s,"calls"),12.0,1,t.muted)
+    v.end(move head)
+    if models.len()==0 {copy_line(mut v,"empty",tr(s,"none"),t.muted)}
+    for i in 0..models.len() {
+        let model=models.at(i) ?? .Null
+        let row=table_row(mut v,t,"model-$i",false)
+        copy_line(mut v,"name",field(model,"model"),t.ink)
+        text(mut v,"calls",get(model,"modelCalls").encode(),13.0,1,t.ink)
+        v.end(move row)
+    }
+}

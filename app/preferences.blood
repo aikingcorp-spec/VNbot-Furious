@@ -1,6 +1,7 @@
 namespace bloodbot
 
 priv struct Preferences {
+    usage:UsageFilter=UsageFilter {}
     editor:MemoryEditor=MemoryEditor {}
     expanded:bool=false, primary:std.json.Value=.Null
     site:str="", filter:str="", section:str="", data:std.json.Value=.Null
@@ -50,6 +51,7 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         rpc(mut s,s.prefs.request,"computer/status",target(s))
         return true
     }
+    if (key=="pref-usage" || s.prefs.section=="pref-usage") && usage_action(mut s,key) {return true}
     if s.prefs.section=="pref-memory" && s.prefs.request.is_empty() && memory_action(mut s,key) {return true}
     if s.prefs.section=="pref-models" && s.prefs.request.is_empty() && model_action(mut s,key) {return true}
     if s.prefs.section=="pref-rules" && s.prefs.request.is_empty() && approval_action(mut s,key) {return true}
