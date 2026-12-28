@@ -195,4 +195,3 @@ priv fn edit_cell(mut s:State,key:str)->bool {
     s.library.form.cells[i].dirty=true
     true
 }
-
