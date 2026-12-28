@@ -29,6 +29,8 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         "job-prompt" => s.jobs.prompt=m.label.clone()
         "job-clock" => s.jobs.clock=m.label.clone()
         "event-title" => s.agenda.title=m.label.clone()
+        "event-date" => s.agenda.date=m.label.clone()
+        "event-notes" => s.agenda.notes=m.label.clone()
         "event-time" => s.agenda.time=m.label.clone()
         "answer-text" => s.answer=m.label.clone()
         "query" => s.query=m.label.clone()

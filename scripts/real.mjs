@@ -57,7 +57,7 @@ try {
  await click('Đăng nhập')
  await page.getByRole('button',{name:/Helper/}).first().waitFor()
  await shot('roster')
- if(process.env.CHECK_PAGES==="1") await checkPages({page,click,type,shot})
+ if(process.env.CHECK_PAGES==="1") await checkPages({page,click,type,shot,post})
  await click(/Helper/)
  const send=async text=>{
    await type(0,text)

@@ -100,7 +100,15 @@ priv fn tr(s:State,key:str)->str {
         "run-failed" => if s.en {"Failed"} else {"Không thành công"}
         "run-cancelled" => if s.en {"Cancelled"} else {"Đã huỷ"}
         "event-title" => if s.en {"Event title"} else {"Tên sự kiện"}
-        "event-time" => if s.en {"Vietnam time · YYYY-MM-DD HH:MM"} else {"Giờ Việt Nam · Năm-tháng-ngày giờ:phút"}
+        "event-time" => if s.en {"Enter a valid date and time."} else {"Bạn kiểm tra lại ngày và giờ nhé."}
+        "event-date" => if s.en {"Date (DD/MM/YYYY)"} else {"Ngày (ngày/tháng/năm)"}
+        "event-clock" => if s.en {"Time (HH:MM)"} else {"Giờ (giờ:phút)"}
+        "event-notes" => if s.en {"Notes"} else {"Ghi chú"}
+        "event-all" => if s.en {"All day"} else {"Cả ngày"}
+        "cal-disabled" => if s.en {"Check that Calendar is enabled in Labs on the web, then try again."} else {"Bạn kiểm tra xem đã bật Lịch trong mục Thử nghiệm trên web chưa, rồi thử lại nhé."}
+        "cal-prev" => if s.en {"Previous month"} else {"Tháng trước"}
+        "cal-next" => if s.en {"Next month"} else {"Tháng sau"}
+        "cal-short" => if s.en {"New"} else {"Mới"}
         "cal-save" => if s.en {"Save"} else {"Lưu"}
         "cal-delete" => if s.en {"Delete event?"} else {"Xoá sự kiện?"}
         "cal-yes" => if s.en {"Delete"} else {"Xoá"}
@@ -198,4 +206,15 @@ priv fn tr(s:State,key:str)->str {
 priv fn weekday(s:State,i:u64)->str {
     if s.en {["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][i].clone()}
     else if i==6 {"CN"} else {"Thứ ${i+2}"}
+}
+
+priv fn calendar_label(s:State,ns:i64,month_only:bool)->str {
+    let stamp=civil(ns)
+    let month=std.num.parse_u64(stamp[5..7]) ?? 1
+    let day=std.num.parse_u64(stamp[8..10]) ?? 1
+    let year=stamp[0..4]
+    if s.en {
+        let name=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][month-1]
+        if month_only {"$name $year"} else {"$name $day"}
+    } else if month_only {"tháng $month năm $year"} else {"$day thg $month"}
 }

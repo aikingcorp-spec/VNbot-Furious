@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-export async function checkPages({page,click,type,shot}) {
+export async function checkPages({page,click,type,shot,post}) {
   const request=async (label,path)=>{
     const reply=page.waitForResponse(r=>r.url().endsWith('/rpc/'+path))
     await click(label)
@@ -45,14 +45,27 @@ export async function checkPages({page,click,type,shot}) {
     await request('Đóng','spaces/members/list')
   }
   await click('Trò chuyện')
-  await request('Lịch','calendar/range')
+  const refusal=page.waitForResponse(r=>r.url().endsWith('/rpc/calendar/range'))
+  await click('Lịch')
+  assert.equal((await refusal).status(),403)
+  await page.getByRole('button',{name:'Thử lại'}).first().waitFor()
+  await post('/rpc/preferences/update',{json:{labToggle:{feature:'calendar',enabled:true}}})
+  await request('Thử lại','calendar/range')
   await shot('calendar-light')
-  await click('Thêm sự kiện')
+  await click('Mới')
   await type(0,'Họp nhóm')
   await request('Lưu','calendar/createEntry')
-  await page.getByRole('button',{name:'Thêm sự kiện'}).first().waitFor()
+  await page.getByRole('button',{name:'Mới'}).first().waitFor()
   await click('Lịch trình')
   await shot('schedule')
+  await click(/Họp nhóm/)
+  await type(3,'Ghi chú thử')
+  await click('Cả ngày')
+  await request('Lưu','calendar/updateEntry')
+  await click(/Họp nhóm/)
+  await click(/^Xoá$/)
+  await request(/^Xoá$/,'calendar/deleteEntry')
+  await page.getByRole('button',{name:/Họp nhóm/}).waitFor({state:'detached'})
   await request('Bộ sưu tập','collections/list')
   await shot('collections')
   await click('Trò chuyện')
