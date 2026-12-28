@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/browser dist-web
+cp app/{main,face,view,chat,strings,client,server,access}.blood web/{frame.blood,package.blood,package.lock} build/browser/
+cp -R web/ui dist-web/
+cp web/*.js web/*.html dist-web/
+cd build/browser
+blood pkg fetch
+blood build bloodbot --cdylib --target wasm32-unknown-unknown --release -o ../../dist-web/surface.wasm

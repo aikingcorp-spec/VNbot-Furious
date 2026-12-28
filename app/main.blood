@@ -26,7 +26,7 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
 
 priv struct Draft { text:str="", nonce:str="", request:str="" }
 priv struct State {
-    en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
+    demo:bool=false, reduced:bool=false, en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
     origin:str="", server_input:str="", email:str="", password:str="", code:bool=false, access:Access=Access {}
     generation:u64=0, now:u64=0, retry_at:u64=0, serial:u64=0
     pending:Vec<Event>=[], out:Vec<Request>=[], error:str=""

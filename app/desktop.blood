@@ -135,7 +135,7 @@ priv fn run() -> u8 needs { ui.WindowHost, std.sys.Process, std.sys.Clock, std.s
         let x=340.0f32
         let prev=if w.scroll_range(x,260.0) is .Some(r) {r.most} else {0.0f32}
         let offset=w.scroll_of(ui.key("window").child("root").child("chat").child("history"))
-        if changed {w.invalidate()}
+        if changed || s.busy {w.invalidate()}
         let kind=w.step_host_with(s,mut sh,draw)
         if changed && !s.bot.is_empty() && (s.scroll!=0 || offset+4.0>=prev) {
             let dy=if s.scroll==2 {
