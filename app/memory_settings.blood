@@ -1,0 +1,64 @@
+namespace bloodbot
+
+priv struct MemoryEditor {
+    id:str="", content:str="", confirm:bool=false
+}
+
+priv fn memory_action(mut s:State,key:str)->bool {
+    if key=="pref-memory-close" {s.prefs.editor=MemoryEditor {};s.prefs.error="";return true}
+    let data=s.prefs.data
+    for i in 0..data.len() {
+        let doc=data.at(i) ?? .Null
+        let id=field(doc,"id")
+        if id.is_empty() {continue}
+        if key=="pref-doc-$i" {
+            s.prefs.editor=MemoryEditor {id:id.clone(),content:field(doc,"content")}
+            return true
+        }
+        if id!=s.prefs.editor.id {continue}
+        let removable=field(doc,"path")!="MEMORY.md"
+        if key=="pref-memory-remove" && removable {s.prefs.editor.confirm=true;return true}
+        let deleting=key=="pref-memory-delete" && removable && s.prefs.editor.confirm
+        if !deleting && key!="pref-memory-save" {return false}
+        let args="\"documentId\":${quote(id)}"
+        if !deleting {
+            args.push(",\"content\":${quote(s.prefs.editor.content)},\"expectedRevision\":${get(doc,"revision").encode()}")
+        }
+        s.serial+=1
+        s.prefs.request="pref-write-${s.serial}"
+        s.prefs.error=""
+        rpc(mut s,s.prefs.request,if deleting {"memory/remove"} else {"memory/update"},args)
+        return true
+    }
+    false
+}
+
+priv fn memory_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let data=s.prefs.data
+    let editor=s.prefs.editor
+    section(mut v,t,"shared",tr(s,"pref-shared"),tr(s,"pref-shared-detail"))
+    if data.len()==0 {copy_line(mut v,"empty",tr(s,"none"),t.muted);return}
+    for i in 0..data.len() {
+        let doc=data.at(i) ?? .Null
+        let index=field(doc,"path")=="MEMORY.md"
+        let title=if index {tr(s,"pref-memory")} else {field(doc,"path")}
+        if editor.id.is_empty() {
+            let box=card(mut v,t,"doc-$i")
+            let row=list_row(mut v,t,"body","",title,field(doc,"content"))
+            if !field(doc,"id").is_empty() {icon_button(mut v,t,"pref-doc-$i",tr(s,"edit"),"chevron-right")}
+            v.end(move row)
+            v.end(move box)
+        } else if editor.id==field(doc,"id") {
+            let form=sheet(mut v,t,"editor",if editor.confirm {tr(s,"pref-memory-remove")} else {title.clone()})
+            if editor.confirm {
+                copy_line(mut v,"doc",title,t.ink)
+                sheet_actions(mut v,s,t,"pref-memory-close","pref-memory-delete",tr(s,"cal-yes"),.Destructive)
+            } else {
+                labeled_field(mut v,t,"pref-memory-content",tr(s,"pref-content"),editor.content)
+                if !index {action_button(mut v,t,"pref-memory-remove",tr(s,"cal-yes"),.Destructive,"trash")}
+                sheet_actions(mut v,s,t,"pref-memory-close","pref-memory-save",tr(s,"cal-save"),.Primary)
+            }
+            v.end(move form)
+        }
+    }
+}

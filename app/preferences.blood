@@ -2,6 +2,7 @@ namespace bloodbot
 
 priv struct Preferences {
     machine_confirm:str=""
+    editor:MemoryEditor=MemoryEditor {}
     expanded:bool=false, primary:std.json.Value=.Null
     site:str="", filter:str="", section:str="", data:std.json.Value=.Null
     spaces:std.json.Value=.Null, people:std.json.Value=.Null, name:str="", request:str="", error:str=""
@@ -44,10 +45,12 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         rpc(mut s,s.prefs.request,"computer/status",target(s))
         return true
     }
+    if s.prefs.section=="pref-memory" && s.prefs.request.is_empty() && memory_action(mut s,key) {return true}
     if s.prefs.section=="pref-models" && s.prefs.request.is_empty() && model_action(mut s,key) {return true}
     if s.prefs.section=="pref-rules" && s.prefs.request.is_empty() && approval_action(mut s,key) {return true}
     let path=pref_path(key)
     if !path.is_empty() {
+        s.prefs.editor=MemoryEditor {}
         s.prefs.expanded=false
         s.prefs.section=key.clone()
         s.prefs.data=.Null
@@ -61,6 +64,7 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         s.prefs.request=""
         if e.status!=200 {s.prefs.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
         if key.starts_with("pref-write-") {
+            s.prefs.editor=MemoryEditor {}
             s.prefs.site=""
             s.serial+=1
             s.prefs.request="pref-read-${s.serial}"

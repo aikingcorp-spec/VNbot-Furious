@@ -30,13 +30,12 @@ priv fn pref_data(mut v:ui.View<Msg>,s:State,t:Theme) {
     }
     if section=="pref-rules" {approval_view(mut v,s,t);return}
     if section=="pref-models" {model_view(mut v,s,t);return}
+    if section=="pref-memory" {memory_view(mut v,s,t);return}
     let found=false
     for i in 0..data.len() {
         let row=data.at(i) ?? .Null
         if section=="pref-apps" {
             pair(mut v,t,"app-$i",field(row,"displayName"),tr(s,"app-${field(row,"status")}"),false)
-        } else if section=="pref-memory" {
-            v.text_box("memory-$i",field(row,"content"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
         }
         found=true
     }

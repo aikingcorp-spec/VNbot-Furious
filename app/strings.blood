@@ -90,6 +90,10 @@ priv fn tr(s:State,key:str)->str {
         "computer-stopped" => if s.en {"Off"} else {"Đã tắt"}
         "computer-error" => if s.en {"Check the computer"} else {"Cần kiểm tra máy"}
         "pref-pages" => if s.en {"Pages"} else {"Trang"}
+        "pref-shared" => if s.en {"Shared memory"} else {"Trí nhớ dùng chung"}
+        "pref-shared-detail" => if s.en {"All bots read and update this memory."} else {"Mọi bot đều đọc bộ nhớ này và luôn cập nhật nó."}
+        "pref-content" => if s.en {"Content"} else {"Nội dung"}
+        "pref-memory-remove" => if s.en {"Delete this document?"} else {"Xoá tài liệu này?"}
         "pref-memory" => if s.en {"Memory"} else {"Bộ nhớ"}
         "pref-main-model" => if s.en {"Main model"} else {"Mô hình chính"}
         "pref-model-detail" => if s.en {"The AI model your bot uses."} else {"Mô hình AI bot sử dụng."}

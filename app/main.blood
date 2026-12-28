@@ -27,6 +27,7 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     }
     if m.key.starts_with("lib-line:") {record_input(mut s.library,m.key,m.label);return move c}
     match m.key {
+        "pref-memory-content" => s.prefs.editor.content=m.label.clone()
         "pref-site" => s.prefs.site=m.label.clone()
         "pref-search" => s.prefs.filter=m.label.clone()
         "lib-query" => s.library.query=m.label.clone()
