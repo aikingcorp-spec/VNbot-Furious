@@ -23,7 +23,9 @@ priv fn rpc(mut s: State, action: str, path: str, args: str) {
     s.out.push(Request { key: "$epoch/$action", path: "/rpc/$path", body: "{\"json\":{$args}}", space: s.space.clone() })
 }
 
-priv fn target(s: State) -> str { "\"botId\":${quote(s.bot)}" }
+priv fn target(s: State) -> str {
+    if s.group {return "\"groupId\":${quote(s.bot)}"}
+    "\"botId\":${quote(s.bot)}" }
 
 priv fn refresh(mut s: State) {
     if !s.bot.is_empty() { rpc(mut s, "snapshot", "threads/get", target(s)) }
@@ -98,7 +100,7 @@ priv fn progress(mut s: State, event: std.json.Value) {
 }
 
 priv fn draft_key(s:State)->str {
-    "${quote(s.origin)}:${quote(s.email.trim().lower())}:${quote(s.space)}:${s.bot}"
+    "${quote(s.account)}:${quote(s.origin)}:${quote(s.email.trim().lower())}:${quote(s.space)}:${s.bot}"
 }
 
 priv fn open_chat(mut s:State,id:str,name:str) {
@@ -110,6 +112,7 @@ priv fn open_chat(mut s:State,id:str,name:str) {
     s.generation+=1
     s.out.clear()
     s.bot=id.clone()
+    s.group=false
     s.title=name.clone()
     let draft=s.drafts.remove(draft_key(s)) ?? Draft {}
     s.draft=draft.text.clone()
@@ -134,14 +137,25 @@ priv fn update(mut s:State,e:Event)->bool {
     let action=std.text.strip_prefix(e.action,prefix) ?? e.action.clone()
     if action=="theme" {s.dark=!s.dark;return true}
     if !s.signed {return access_action(mut s,action,prefix,e)}
-    if e.status==401 {
+    if action=="signout" {
+        s.out.push(Request {key:"${s.generation}/logout",path:"/api/auth/sign-out",body:"{}",space:""})
+        return true
+    }
+    if action=="online" {
+        if s.bot.is_empty() {rpc(mut s,"list","spaces/list","")} else {refresh(mut s)}
+        return true
+    }
+    if e.status==401 || (action=="logout" && e.status==200) {
         s.agenda=Agenda {}
         s.page="chat"
         open_chat(mut s,"","")
         s.signed=false
         s.bots=.Null
         s.space=""
-        s.error=tr(s,"expired")
+        if action=="logout" {s.drafts=Map.new();s.email=""}
+        s.account=""
+        if s.browser {read_access(mut s)}
+        if action!="logout" {s.error=tr(s,"expired")}
         return true
     }
     if !s.demo && (action=="calendar" || action=="chat" || action.starts_with("cal-")) {return agenda_action(mut s,action,e)}
@@ -173,7 +187,9 @@ priv fn update(mut s:State,e:Event)->bool {
         for i in 0..s.bots.len() {
             let bot=s.bots.at(i) ?? .Null
             let id=field(bot,"id")
-            if action=="bot:$id" {open_chat(mut s,id,field(bot,"name"));return true}
+            if action=="bot:$id" {open_chat(mut s,id,field(bot,"name"))
+                if get(bot,"group").as_bool() ?? false {s.group=true;s.out.clear();refresh(mut s)}
+                return true}
         }
         return false
     }

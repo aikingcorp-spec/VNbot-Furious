@@ -83,7 +83,7 @@ priv fn login(mut v:ui.View<Msg>,s:State,t:Theme) {
             if s.code {button(mut v,t,"change-email",tr(s,"change-email"),false)}
             else if s.access.otp {button(mut v,t,"email-code",tr(s,"email-code"),!s.access.password)}
         }
-        if !s.signing {button(mut v,t,"change-server",tr(s,"change-server"),false)}
+        if !s.browser && !s.signing {button(mut v,t,"change-server",tr(s,"change-server"),false)}
     }
     notice(mut v,s,t)
     v.end(move form)
@@ -151,6 +151,8 @@ priv fn roster(mut v:ui.View<Msg>,s:State,t:Theme,width:f32) {
         let bot=s.bots.at(i) ?? .Null
         let id=field(bot,"id")
         let name=field(bot,"name")
+        if get(bot,"pinned").as_bool() ?? false {name="★ $name"}
+        if get(bot,"unread").as_bool() ?? false {name="● $name"}
         let preview=field(bot,"preview")
         if !query.is_empty() && !name.lower().contains(query) && !preview.lower().contains(query) {
             let matched=false
@@ -201,6 +203,7 @@ priv fn sidebar(mut v:ui.View<Msg>,s:State,t:Theme,wide:bool,width:f32) {
     text(mut v,"personal",tr(s,"personal"),12.0,2,t.muted)
     v.end(move group)
     roster(mut v,s,t,width)
+    if s.browser && !s.demo && s.panel=="settings" {button(mut v,t,"signout",tr(s,"signout"),false)}
     let foot=v.open_row("foot",ui.Box {align:.Center,gap:10.0})
     tool(mut v,s,t,"settings","")
     if s.panel=="settings" {

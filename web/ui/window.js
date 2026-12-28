@@ -192,8 +192,8 @@ export async function openWindow(bytes, width, height, reduced) {
   }
 
   return {
-    response(key, json) {
-      const data = encoder.encode(key + '\n' + JSON.stringify({json}))
+    response(key, json, status) {
+      const data = encoder.encode(key + '\n' + status + '\n' + JSON.stringify(json))
       ensurePlane(planes.input,data.length)
       new Uint8Array(e.memory.buffer,planes.input.ptr,data.length).set(data)
       return e.response(handle,planes.input.ptr,data.length)
@@ -205,8 +205,8 @@ export async function openWindow(bytes, width, height, reduced) {
         const n = e.request(handle,p.ptr,p.cap) >>> 0
         if (!n) break
         if (n > p.cap) { ensurePlane(p,n); continue }
-        const [key,path,body] = decoder.decode(new Uint8Array(e.memory.buffer,p.ptr,n)).split('\n')
-        request(key,path,JSON.parse(body))
+        const [key,path,body,space] = decoder.decode(new Uint8Array(e.memory.buffer,p.ptr,n)).split('\n')
+        request(key,path,body ? JSON.parse(body) : null,space)
       }
     },
     get dead() { return dead },

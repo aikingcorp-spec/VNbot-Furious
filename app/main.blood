@@ -35,7 +35,7 @@ priv struct State {
     day:u64=42
     wall:i64=0, agenda:Agenda=Agenda {}
     page:str="chat", panel:str="", collapsed:bool=false, query:str="", new_name:str=""
-    demo:bool=false, reduced:bool=false, en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
+    browser:bool=false, account:str="", group:bool=false, demo:bool=false, reduced:bool=false, en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
     origin:str="", server_input:str="", email:str="", password:str="", code:bool=false, access:Access=Access {}
     generation:u64=0, now:u64=0, retry_at:u64=0, serial:u64=0
     pending:Vec<Event>=[], out:Vec<Request>=[], error:str=""
