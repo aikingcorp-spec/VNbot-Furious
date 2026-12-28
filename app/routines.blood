@@ -1,0 +1,144 @@
+namespace bloodbot
+
+priv struct Routines {
+    bot:str="", rows:std.json.Value=.Null, item:std.json.Value=.Null, runs:std.json.Value=.Null
+    request:str="", error:str="", editing:bool=false, name:str="", prompt:str="", clock:str="08:00"
+}
+
+priv fn routine_rpc(mut s:State,path:str,args:str) {
+    s.serial+=1
+    s.jobs.request="job-$path-${s.serial}"
+    s.jobs.error=""
+    rpc(mut s,s.jobs.request,"routines/$path",args)
+}
+
+priv fn routine_list(mut s:State,id:str) {
+    s.jobs=Routines {bot:id.clone()}
+    routine_rpc(mut s,"list","\"botId\":${quote(id)}")
+}
+
+priv fn daily_clock(row:std.json.Value)->str {
+    let crons=get(row,"crons")
+    if crons.len()!=1 {return ""}
+    let cron=(crons.at(0) ?? .Null).as_str() ?? ""
+    let parts=cron.split(" ")
+    if parts.len()!=5 || !cron.ends_with(" * * *") {return ""}
+    let minute=parts[0].clone()
+    let hour=parts[1].clone()
+    if minute.len()==1 {minute="0$minute"}
+    if hour.len()==1 {hour="0$hour"}
+    let clock="$hour:$minute"
+    let _=std.time.parse_rfc3339("2026-01-01T${clock}:00Z") ?? {return ""}
+    clock
+}
+
+priv fn routine_action(mut s:State,key:str,e:Event)->bool {
+    if key=="jobs" {
+        s.page="jobs"
+        s.jobs=Routines {}
+        s.agenda=Agenda {}
+        return true
+    }
+    if s.page!="jobs" {return false}
+    let id=field(s.jobs.item,"id")
+    let args="\"routineId\":${quote(id)}"
+    if key==s.jobs.request {
+        s.jobs.request=""
+        if e.status!=200 {s.jobs.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
+        let data=get(std.json.Value.parse(e.value) ?? .Null,"json")
+        if key.starts_with("job-list-") {s.jobs.rows=data.clone()}
+        else if key.starts_with("job-history-") {s.jobs.runs=get(data,"runs")}
+        else if key.starts_with("job-testRun-") {routine_rpc(mut s,"history",args)}
+        else {routine_list(mut s,s.jobs.bot.clone())}
+        return true
+    }
+    if !s.jobs.request.is_empty() {return false}
+    if key.starts_with("job-bot-") {
+        for i in 0..s.bots.len() {
+            if key=="job-bot-$i" {routine_list(mut s,field(s.bots.at(i) ?? .Null,"id"));return true}
+        }
+    } else if key.starts_with("job-open-") {
+        for i in 0..s.jobs.rows.len() {
+            if key=="job-open-$i" {
+                s.jobs.item=s.jobs.rows.at(i) ?? .Null
+                routine_rpc(mut s,"history","\"routineId\":${quote(field(s.jobs.item,"id"))}")
+                return true
+            }
+        }
+    } else if key=="job-list" {routine_list(mut s,s.jobs.bot.clone())}
+    else if key=="job-run" {routine_rpc(mut s,"testRun",args)}
+    else if key=="job-switch" {
+        let active=get(s.jobs.item,"active").as_bool() ?? false
+        routine_rpc(mut s,"update","$args,\"active\":${if active {"false"} else {"true"}}")
+    } else if key=="job-edit" {
+        s.jobs.editing=true
+        s.jobs.name=field(s.jobs.item,"name")
+        s.jobs.prompt=field(s.jobs.item,"prompt")
+    } else if key=="job-save" {
+        let name=s.jobs.name.trim()
+        let prompt=s.jobs.prompt.trim()
+        if name.is_empty() || prompt.is_empty() {s.jobs.error=tr(s,"job-required");return true}
+        let fields="\"name\":${quote(name)},\"prompt\":${quote(prompt)}"
+        if id.is_empty() {
+            let clock=s.jobs.clock.trim()
+            let _=std.time.parse_rfc3339("2026-01-01T${clock}:00Z") ?? {s.jobs.error=tr(s,"job-clock");return true}
+            if clock.len()!=5 {s.jobs.error=tr(s,"job-clock");return true}
+            let cron="${clock[3..5]} ${clock[0..2]} * * *"
+            routine_rpc(mut s,"create","$fields,\"botId\":${quote(s.jobs.bot)},\"timezone\":\"Asia/Ho_Chi_Minh\",\"crons\":[${quote(cron)}],\"active\":true")
+        } else {routine_rpc(mut s,"update","$args,$fields")}
+    } else {return false}
+    true
+}
+
+priv fn routine_view(mut v:ui.View<Msg>,s:State,t:Theme) {
+    let jobs=s.jobs
+    let page=v.open_scroll("jobs",ui.Box {h:.Fill,gap:12.0,pad:ui.Insets.all(14.0)})
+    text(mut v,"title",tr(s,"jobs"),18.0,2,t.ink)
+    if !jobs.error.is_empty() {v.text_box("error",jobs.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))}
+    if !jobs.request.is_empty() {text(mut v,"wait",tr(s,"wait"),14.0,1,t.muted)}
+    else if jobs.bot.is_empty() {
+        for i in 0..s.bots.len() {
+            let bot=s.bots.at(i) ?? .Null
+            if !(get(bot,"group").as_bool() ?? false) {button(mut v,t,"job-bot-$i",field(bot,"name"),false)}
+        }
+    } else if jobs.editing {
+        v.field("job-name",tr(s,"job-name"),jobs.name,spec(mut v,t),|move x:str| {Msg {key:"job-name",label:move x}})
+        v.field("job-prompt",tr(s,"job-prompt"),jobs.prompt,spec(mut v,t),|move x:str| {Msg {key:"job-prompt",label:move x}})
+        if jobs.item.is_null() {
+            text(mut v,"clock",tr(s,"job-clock"),13.0,1,t.muted)
+            v.field("job-clock",tr(s,"job-clock"),jobs.clock,spec(mut v,t),|move x:str| {Msg {key:"job-clock",label:move x}})
+        }
+        button(mut v,t,"job-save",tr(s,"cal-save"),true)
+        button(mut v,t,"job-list",tr(s,"close"),false)
+    } else if jobs.item.is_null() {
+        button(mut v,t,"jobs",tr(s,"back"),false)
+        if jobs.rows.is_null() {button(mut v,t,"job-list",tr(s,"retry-access"),true)}
+        else {
+            button(mut v,t,"job-edit",tr(s,"job-new"),true)
+            for i in 0..jobs.rows.len() {
+                let item=jobs.rows.at(i) ?? .Null
+                let label=field(item,"name")
+                button(mut v,t,"job-open-$i",label,false)
+                let time=daily_clock(item)
+                if !time.is_empty() {text(mut v,"time-$i","${tr(s,"daily")} $time · ${field(item,"timezone")}",13.0,1,t.muted)}
+            }
+        }
+    } else {
+        let item=jobs.item
+        text(mut v,"name",field(item,"name"),16.0,2,t.ink)
+        v.text_box("prompt",field(item,"prompt"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
+        button(mut v,t,"job-list",tr(s,"close"),false)
+        if get(item,"editable").as_bool() ?? false {button(mut v,t,"job-edit",tr(s,"edit"),false)}
+        button(mut v,t,"job-switch",tr(s,if get(item,"active").as_bool() ?? false {"pause"} else {"resume"}),false)
+        button(mut v,t,"job-run",tr(s,"job-run"),true)
+        text(mut v,"history",tr(s,"job-history"),15.0,2,t.ink)
+        for i in 0..jobs.runs.len() {
+            let run=jobs.runs.at(i) ?? .Null
+            let start=std.time.parse_rfc3339(field(run,"createdAt")) ?? {continue}
+            let status=field(run,"status")
+            text(mut v,"run-$i","${civil(start.ns+VN_OFFSET)} · ${tr(s,"run-$status")}",14.0,1,t.ink)
+            if !field(run,"error").is_empty() {v.text_box("error-$i",field(run,"error"),.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.muted)}))}
+        }
+    }
+    v.end(move page)
+}

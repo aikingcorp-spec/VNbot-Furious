@@ -168,6 +168,7 @@ priv fn update(mut s:State,e:Event)->bool {
         return true
     }
     if e.status==401 || (action=="logout" && e.status==200) {
+        reset_pages(mut s)
         open_chat(mut s,"","")
         s.signed=false
         s.bots=.Null
@@ -178,6 +179,7 @@ priv fn update(mut s:State,e:Event)->bool {
         if action!="logout" {s.error=tr(s,"expired")}
         return true
     }
+    if !s.demo && page_key(action) {return page_action(mut s,action,e)}
     if action.starts_with("tool-saved:") {
         let _=s.questions.saving.remove(std.text.strip_prefix(action,"tool-saved:") ?? "")
     }
@@ -273,7 +275,9 @@ priv fn update(mut s:State,e:Event)->bool {
         if !s.demo {rpc(mut s,"list","spaces/list","")}
     } else if action=="list" {
         let current=get(data,"current")
-        if !s.space.is_empty() && s.space!=field(current,"id") {open_chat(mut s,"","")}
+        if !s.space.is_empty() && s.space!=field(current,"id") {open_chat(mut s,"","");reset_pages(mut s)}
+        s.prefs.spaces=get(data,"spaces")
+        s.prefs.name=field(current,"name")
         s.space=field(current,"id")
         s.bots=get(current,"bots")
         s.error=""

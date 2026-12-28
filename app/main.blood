@@ -20,6 +20,13 @@ priv fn on(mut s: State, move m: Msg, move c: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
         return move c
     }
     match m.key {
+        "lib-query" => s.library.query=m.label.clone()
+        "lib-title" => s.library.title=m.label.clone()
+        "job-name" => s.jobs.name=m.label.clone()
+        "job-prompt" => s.jobs.prompt=m.label.clone()
+        "job-clock" => s.jobs.clock=m.label.clone()
+        "event-title" => s.agenda.title=m.label.clone()
+        "event-time" => s.agenda.time=m.label.clone()
         "answer-text" => s.answer=m.label.clone()
         "query" => s.query=m.label.clone()
         "new-name" => s.new_name=m.label.clone()
@@ -39,6 +46,10 @@ priv struct State {
     waiting:Set<str>=Set.new()
     faces:Faces=Faces {}
     day:u64=42
+    wall:i64=0, agenda:Agenda=Agenda {}
+    jobs:Routines=Routines {}
+    library:Library=Library {}
+    prefs:Preferences=Preferences {}
     page:str="chat", panel:str="", collapsed:bool=false, query:str="", new_name:str=""
     browser:bool=false, account:str="", group:bool=false, demo:bool=false, reduced:bool=false, en:bool=false, dark:bool=false, signed:bool=false, signing:bool=false, checking:bool=false
     origin:str="", server_input:str="", email:str="", password:str="", code:bool=false, access:Access=Access {}

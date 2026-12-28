@@ -240,6 +240,7 @@ export async function openWindow(bytes, width, height, reduced) {
     // Returns the stepped frame snapshot. Borrowed `Uint8Array` plane views are invalidated
     // (or detached if Wasm linear memory grows) on the next `step()`, `edit()`, or `close()`.
     step(now, kind = 0, mods = 0, a = 0, b = 0, reduced = false, hidden = false) {
+      e.wall_ms(handle, BigInt(Date.now()))
       const nowNs = msToNs(now)
       return guard(() => {
         const ok = e.step_surface(

@@ -36,12 +36,18 @@ pub fn step_surface(
     if reduced!=s.model.reduced || (!hidden && !reduced && (kind==3 || ms>=s.model.faces.next)) {s.surface.win.invalidate()}
     if reduced!=s.model.reduced {s.surface.win.prefer(if reduced {.Reduced} else {.Full})}
     s.model.reduced=reduced
+    let previous_dark=s.model.dark
+    let previous_en=s.model.en
     let h = s.surface.step_with(mut s.model, now_ns, kind, mods, a, b, draw, on)
     if !s.model.pending.is_empty() {
         let next=std.mem.take(mut s.model.pending)
         for event in next {let _=update(mut s.model,event)}
         s.surface.win.invalidate()
         h=s.surface.step_with(mut s.model,now_ns,0,0,0,0,draw,on)
+    }
+    if !s.model.demo && (previous_dark!=s.model.dark || previous_en!=s.model.en) {
+        let body="{\"dark\":${s.model.dark},\"en\":${s.model.en}}"
+        s.model.out.push(Request {key:"${s.model.generation}/pref-device",path:"local:appearance",body,space:""})
     }
     if s.model.scroll==3 {s.follow=true;s.model.scroll=0}
     if s.follow && !s.model.bot.is_empty() {
@@ -204,6 +210,7 @@ pub fn response(handle:u64,data:[u8])->bool {
         let startup=std.json.Value.parse(parts[2]) ?? .Null
         s.model.origin=field(startup,"origin")
         s.model.en=get(startup,"en").as_bool() ?? false
+        s.model.dark=get(startup,"dark").as_bool() ?? false
         s.model.checking=true
         s.model.out.push(Request {key:"0/restore",path:"/api/auth/get-session",body:"",space:""})
         s.surface.win.invalidate()
@@ -230,4 +237,11 @@ pub fn read_surface_dark(handle:u64)->bool {
     let .Some(s)=std.hot.try_box_take<Browser>(handle) else {return false}
     defer {std.hot.box_put<Browser>(handle,move s)}
     s.model.dark
+}
+
+@export("wall_ms")
+pub fn wall_ms(handle:u64,ms:i64) {
+    let .Some(s)=std.hot.try_box_take<Browser>(handle) else {return}
+    s.model.wall=ms*1000000
+    std.hot.box_put<Browser>(handle,move s)
 }

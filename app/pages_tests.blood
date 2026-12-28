@@ -1,0 +1,29 @@
+namespace bloodbot
+
+test "switching Space clears page data and ignores old replies" {
+    let s=State {signed:true,space:"a",page:"settings"}
+    s.prefs.spaces=std.json.Value.parse(r#"[{"id":"b"}]"#)?
+    s.library.title="old"
+    s.agenda.title="old"
+    s.jobs.prompt="old"
+    s.prefs.request="pref-people-1"
+    assert update(mut s,Event {action:"pref-space-0",status:0,value:""})
+    assert s.page=="chat" && s.space=="b"
+    assert s.library.title.is_empty() && s.agenda.title.is_empty() && s.jobs.prompt.is_empty()
+    assert s.out[0].space=="b"
+    assert !update(mut s,Event {action:"0/pref-people-1",status:200,value:r#"{"json":{"members":[{"name":"Old"}]}}"#})
+    assert s.prefs.people.is_null()
+}
+
+test "collection title edit only submits the changed field" {
+    let s=State {signed:true,page:"collections"}
+    s.library.list=std.json.Value.parse(r#"{"id":"list","fields":[{"id":"subject","primary":true,"type":"text"}]}"#)?
+    s.library.item=std.json.Value.parse(r#"{"id":"row","values":{"subject":"before","amount":10}}"#)?
+    assert update(mut s,Event {action:"lib-edit",status:0,value:""})
+    s.library.title="after"
+    assert update(mut s,Event {action:"lib-save",status:0,value:""})
+    let input=get(std.json.Value.parse(s.out[0].body)?,"json")
+    assert field(input,"recordId")=="row"
+    assert field(get(input,"values"),"subject")=="after"
+    assert !s.out[0].body.contains("amount")
+}

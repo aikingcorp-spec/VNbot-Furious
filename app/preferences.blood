@@ -1,0 +1,82 @@
+namespace bloodbot
+
+priv struct Preferences {
+    filter:str="", section:str="", data:std.json.Value=.Null
+    spaces:std.json.Value=.Null, people:std.json.Value=.Null, name:str="", request:str="", error:str=""
+}
+
+priv fn reset_pages(mut s:State) {
+    s.agenda=Agenda {}
+    s.jobs=Routines {}
+    s.library=Library {}
+    s.prefs=Preferences {}
+    s.page="chat"
+    s.panel=""
+    s.query=""
+}
+
+priv fn preference_action(mut s:State,key:str,e:Event)->bool {
+    if key=="pref-search" {s.prefs.filter=e.value.clone();return true}
+    if key=="settings" || key=="pref-general" || key=="pref-space" {
+        if key=="settings" {s.prefs.filter=""}
+        s.page="settings"
+        s.prefs.section=if key=="settings" {""} else {key.clone()}
+        s.prefs.data=.Null
+        s.panel=""
+        s.prefs.error=""
+        s.serial+=1
+        s.prefs.request="pref-people-${s.serial}"
+        rpc(mut s,s.prefs.request,"spaces/members/list","\"spaceId\":${quote(s.space)}")
+        return true
+    }
+    if key=="pref-device" {s.prefs.error=tr(s,"pref-storage");return true}
+    if s.page!="settings" {return false}
+    if s.browser && key.starts_with("pref-open-") && s.prefs.section=="pref-pages" {
+        let pages=get(s.prefs.data,"items")
+        for i in 0..pages.len() {
+            if key!="pref-open-$i" {continue}
+            let id=field(pages.at(i) ?? .Null,"id")
+            s.out.push(Request {key:"${s.generation}/pref-open",path:"local:page",body:quote(id),space:s.space.clone()})
+            return true
+        }
+    }
+    if key=="pref-computer" && !s.bot.is_empty() && !s.group {
+        s.prefs.section=key.clone()
+        s.prefs.data=.Null
+        s.prefs.error=""
+        s.serial+=1
+        s.prefs.request="pref-read-${s.serial}"
+        rpc(mut s,s.prefs.request,"computer/status",target(s))
+        return true
+    }
+    let path=pref_path(key)
+    if !path.is_empty() {
+        s.prefs.section=key.clone()
+        s.prefs.data=.Null
+        s.prefs.error=""
+        s.serial+=1
+        s.prefs.request="pref-read-${s.serial}"
+        rpc(mut s,s.prefs.request,path,"")
+        return true
+    }
+    if key==s.prefs.request {
+        s.prefs.request=""
+        if e.status!=200 {s.prefs.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
+        if !key.starts_with("pref-people-") {s.prefs.data=get(std.json.Value.parse(e.value) ?? .Null,"json");return true}
+        s.prefs.people=get(get(std.json.Value.parse(e.value) ?? .Null,"json"),"members")
+        return true
+    }
+    for i in 0..s.prefs.spaces.len() {
+        if key!="pref-space-$i" {continue}
+        let id=field(s.prefs.spaces.at(i) ?? .Null,"id")
+        if id.is_empty() || id==s.space {return false}
+        open_chat(mut s,"","")
+        reset_pages(mut s)
+        s.bots=.Null
+        s.space=id.clone()
+        s.collapsed=false
+        rpc(mut s,"list","spaces/list","")
+        return true
+    }
+    false
+}

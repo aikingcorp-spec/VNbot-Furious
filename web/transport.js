@@ -51,6 +51,12 @@ export function transport(reply) {
     const generation = Number(key.split('/')[0])
     if (closed || generation < epoch) return
     if (generation !== epoch) { content.clear(); chat = path==='/rpc/threads/get'; epoch = generation; clearTimeout(retry); abort() }
+    if (path === "local:page") {
+      const url = new URL("/page/" + encodeURIComponent(input), location.origin)
+      url.searchParams.set("space", space)
+      location.assign(url)
+      return
+    }
     const controller = new AbortController()
     active.add(controller)
     const live = path.endsWith('/subscribe')
@@ -63,6 +69,7 @@ export function transport(reply) {
       if (!closed && epoch === generation) reply(key,data,status)
     }
     try {
+      if (path==="local:appearance") return localStorage.setItem("vnbot-furious.appearance",JSON.stringify(input))
       if (path==='local:pick') return pickFile(file=>upload(file,generation))
       if (path==='local:copy') return await navigator.clipboard.writeText(input)
       if (path==='local:link') {

@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+
+export async function checkPages({page,click,type,shot}) {
+  const request=async (label,path)=>{
+    const reply=page.waitForResponse(r=>r.url().endsWith('/rpc/'+path))
+    await click(label)
+    assert.equal((await reply).status(),200,path)
+    await page.waitForTimeout(180)
+  }
+  await request('Lịch','calendar/range')
+  await shot('calendar-light')
+  await click('Thêm sự kiện')
+  await type(0,'Họp nhóm')
+  await request('Lưu','calendar/createEntry')
+  await page.getByRole('button',{name:'Thêm sự kiện'}).first().waitFor()
+  await click('Lịch trình')
+  await shot('schedule')
+  await request('Bộ sưu tập','collections/list')
+  await shot('collections')
+  await click('Trò chuyện')
+  await request('Cài đặt','spaces/members/list')
+  await shot('settings-light')
+  await click('Màu tối')
+  await page.locator('body.dark').waitFor()
+  await click('English')
+  await page.getByRole('button',{name:'Tiếng Việt',exact:true}).waitFor()
+  await page.reload()
+  await request('Settings','spaces/members/list')
+  assert.equal(await page.locator('body.dark').count(),1)
+  await click('Tiếng Việt')
+  await click('Màu sáng')
+  await page.locator('body.dark').waitFor({state:'detached'})
+  for (const [label,path] of [
+    ['Phê duyệt','approvalRules/effective'],['Bộ nhớ','memory/list'],
+    ['Mức sử dụng','usage/summary'],['Ứng dụng đã kết nối','connections/list'],
+    ['Trang','pages/list'],['Mô hình có thể dùng','models/list'],
+  ]) {
+    await request(label,path)
+    await shot(path.split('/')[0])
+    await request('Đóng','spaces/members/list')
+  }
+  await click('Màu tối')
+  await page.setViewportSize({width:390,height:844})
+  await page.waitForTimeout(200)
+  await shot('settings-phone-dark')
+  await request('Lịch','calendar/range')
+  await shot('calendar-phone-dark')
+  await click('Quy trình')
+  await request(/Helper/,'routines/list')
+  await shot('routines')
+  await click('Trò chuyện')
+  await page.setViewportSize({width:1200,height:760})
+  await request('Cài đặt','spaces/members/list')
+  await click('Màu sáng')
+  await click('Trò chuyện')
+}
