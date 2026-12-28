@@ -190,3 +190,10 @@ pub fn response(handle:u64,data:[u8])->bool {
     }
     changed
 }
+
+@export("read_surface_dark")
+pub fn read_surface_dark(handle:u64)->bool {
+    let .Some(s)=std.hot.try_box_take<Browser>(handle) else {return false}
+    defer {std.hot.box_put<Browser>(handle,move s)}
+    s.model.dark
+}

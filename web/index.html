@@ -10,15 +10,15 @@
 body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;font:13px "Be Vietnam Pro",sans-serif}
 #surface{outline:none;flex:1;min-height:0;overflow:hidden;touch-action:none}
 canvas{outline:none}
-#surface input{font:16px "Be Vietnam Pro",sans-serif;color:#161616;caret-color:#6d7c3d} body.dark #surface input{color:white} body.dark input::placeholder{color:#aaa}
-footer{text-align:center;background:#f2f2f2;color:#444;padding:6px 0 max(6px,env(safe-area-inset-bottom))}
-body.dark footer{background:#1f1f1f;color:#ddd}
+#surface #access:not(.pointer-focus) :is(button,input):focus-visible{outline:2px solid #6d7c3d;outline-offset:-2px}
+body.dark #surface #access:not(.pointer-focus) :is(button,input):focus-visible{outline-color:#93a460}
+#surface input{font:15px "Be Vietnam Pro",sans-serif;color:#161616;caret-color:#6d7c3d} body.dark #surface input{color:white} body.dark input::placeholder{color:#aaa}
 #error{position:absolute;inset:30% 5% auto;text-align:center}
+@media(max-width:739px){#surface input{font-size:16px}}
 </style>
 <div id="surface" data-capture-scroll="true" role="group" aria-label="VNBot Furious">
 <canvas id="back"></canvas><canvas id="labels"></canvas><div id="access"></div>
 </div>
-<footer>Bản chơi thử, câu trả lời là mẫu có sẵn</footer>
 <p id="error">Trình duyệt này không chạy được VNBot Furious.</p>
 <script type="module" src="./ui/host.js"></script>
 </html>

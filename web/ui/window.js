@@ -302,6 +302,7 @@ export async function openWindow(bytes, width, height, reduced) {
         lastFocus = focus
         lastFocusRev = focusRev
         return {
+          dark: !!e.read_surface_dark(handle),
           abi,
           quit: !!(flags & FLAG_QUIT),
           selection: [anchor, caret],

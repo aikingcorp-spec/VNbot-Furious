@@ -998,7 +998,7 @@ export async function start(opts = {}) {
       frame.pointerFocus = lastInputWasPointer
       paint(frame)
       sync(frame, type === ev.down)
-      document.body.classList.toggle("dark",frame.controls.some(c=>c.name==="Màu sáng"))
+      document.body.classList.toggle("dark",frame.dark)
       if (!serial) {
         el('error').hidden = true
         performance.mark('first-frame')
