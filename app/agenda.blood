@@ -13,7 +13,8 @@ priv fn civil(ns:i64)->str {
     std.time.format_civil(std.time.utc(std.time.Timestamp {ns}),"%Y-%m-%d %H:%M")
 }
 
-priv fn first_day(day:i64)->i64 {
+priv fn first_day(value:i64)->i64 {
+    let day=value
     while !civil(day)[8..10].starts_with("01") {day-=DAY_NS}
     day
 }
