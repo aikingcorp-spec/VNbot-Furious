@@ -7,6 +7,44 @@ export async function checkPages({page,click,type,shot}) {
     assert.equal((await reply).status(),200,path)
     await page.waitForTimeout(180)
   }
+  await request('Cài đặt','spaces/members/list')
+  await shot('settings-light')
+  await click('Màu tối')
+  await page.locator('body.dark').waitFor()
+  await click('English')
+  await page.getByRole('button',{name:'Tiếng Việt',exact:true}).waitFor()
+  await page.reload()
+  await request('Settings','spaces/members/list')
+  assert.equal(await page.locator('body.dark').count(),1)
+  await click('Tiếng Việt')
+  await click('Màu sáng')
+  await page.locator('body.dark').waitFor({state:'detached'})
+  for (const [label,path] of [
+    ['Phê duyệt','approvalRules/effective'],['Bộ nhớ','memory/list'],
+    ['Mức sử dụng','usage/summary'],['Ứng dụng đã kết nối','connections/list'],
+    ['Trang','pages/list'],['Mô hình có thể dùng','models/list'],
+  ]) {
+    await request(label,path)
+    await shot(path.split('/')[0])
+    if(path==='approvalRules/effective'){
+      const change=async (label,endpoint)=>{
+        const refresh=page.waitForResponse(r=>r.url().endsWith('/rpc/approvalRules/effective'))
+        await request(label,endpoint)
+        const {json}=await (await refresh).json()
+        await page.waitForTimeout(200)
+        return json
+      }
+      await type(1,'example.test')
+      const added=await change('Hỏi trước khi truy cập','approvalRules/set')
+      assert(added.rules.some(r=>r.matchValue==='example.test'&&r.effect==='require_approval'))
+      const edited=await change('Từ chối','approvalRules/set')
+      assert(edited.rules.some(r=>r.matchValue==='example.test'&&r.effect==='deny'))
+      const removed=await change(/^Xoá$/,'approvalRules/remove')
+      assert(!removed.rules.some(r=>r.matchValue==='example.test'))
+    }
+    await request('Đóng','spaces/members/list')
+  }
+  await click('Trò chuyện')
   await request('Lịch','calendar/range')
   await shot('calendar-light')
   await click('Thêm sự kiện')
@@ -19,16 +57,6 @@ export async function checkPages({page,click,type,shot}) {
   await shot('collections')
   await click('Trò chuyện')
   await request('Cài đặt','spaces/members/list')
-  await shot('settings-light')
-  for (const [label,path] of [
-    ['Phê duyệt','approvalRules/effective'],['Bộ nhớ','memory/list'],
-    ['Mức sử dụng','usage/summary'],['Ứng dụng đã kết nối','connections/list'],
-    ['Trang','pages/list'],['Mô hình có thể dùng','models/list'],
-  ]) {
-    await request(label,path)
-    await shot(path.split('/')[0])
-    await request('Đóng','spaces/members/list')
-  }
   await click('Màu tối')
   await page.setViewportSize({width:390,height:844})
   await page.waitForTimeout(200)

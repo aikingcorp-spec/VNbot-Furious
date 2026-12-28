@@ -1,7 +1,7 @@
 namespace bloodbot
 
 priv struct Preferences {
-    section:str="", data:std.json.Value=.Null
+    site:str="", filter:str="", section:str="", data:std.json.Value=.Null
     spaces:std.json.Value=.Null, people:std.json.Value=.Null, name:str="", request:str="", error:str=""
 }
 
@@ -16,9 +16,10 @@ priv fn reset_pages(mut s:State) {
 }
 
 priv fn preference_action(mut s:State,key:str,e:Event)->bool {
-    if key=="settings" {
+    if key=="settings" || key=="pref-general" || key=="pref-space" {
+        if key=="settings" {s.prefs.filter=""}
         s.page="settings"
-        s.prefs.section=""
+        s.prefs.section=if key=="settings" {""} else {key.clone()}
         s.prefs.data=.Null
         s.panel=""
         s.prefs.error=""
@@ -27,6 +28,7 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         rpc(mut s,s.prefs.request,"spaces/members/list","\"spaceId\":${quote(s.space)}")
         return true
     }
+    if key=="pref-device" {s.prefs.error=tr(s,"pref-storage");return true}
     if s.page!="settings" {return false}
     if s.browser && key.starts_with("pref-open-") && s.prefs.section=="pref-pages" {
         let pages=get(s.prefs.data,"items")
@@ -46,6 +48,7 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         rpc(mut s,s.prefs.request,"computer/status",target(s))
         return true
     }
+    if s.prefs.section=="pref-rules" && s.prefs.request.is_empty() && approval_action(mut s,key) {return true}
     let path=pref_path(key)
     if !path.is_empty() {
         s.prefs.section=key.clone()
@@ -59,7 +62,14 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
     if key==s.prefs.request {
         s.prefs.request=""
         if e.status!=200 {s.prefs.error=if e.status==403 {tr(s,"denied")} else {failure(s,e.status)};return true}
-        if !s.prefs.section.is_empty() {s.prefs.data=get(std.json.Value.parse(e.value) ?? .Null,"json");return true}
+        if key.starts_with("pref-write-") {
+            s.prefs.site=""
+            s.serial+=1
+            s.prefs.request="pref-read-${s.serial}"
+            rpc(mut s,s.prefs.request,pref_path(s.prefs.section),"")
+            return true
+        }
+        if !key.starts_with("pref-people-") {s.prefs.data=get(std.json.Value.parse(e.value) ?? .Null,"json");return true}
         s.prefs.people=get(get(std.json.Value.parse(e.value) ?? .Null,"json"),"members")
         return true
     }
@@ -76,33 +86,4 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         return true
     }
     false
-}
-
-priv fn preferences_view(mut v:ui.View<Msg>,s:State,t:Theme) {
-    let page=v.open_scroll("preferences",ui.Box {h:.Fill,gap:12.0,pad:ui.Insets.all(16.0)})
-    if !s.prefs.section.is_empty() {pref_data(mut v,s,t);v.end(move page);return}
-    text(mut v,"heading",tr(s,"settings"),18.0,2,t.ink)
-    button(mut v,t,"language",tr(s,"language"),false)
-    button(mut v,t,"theme",tr(s,"theme"),false)
-    if !s.bot.is_empty() && !s.group {button(mut v,t,"pref-computer",tr(s,"pref-computer"),false)}
-    if s.browser {button(mut v,t,"pref-pages",tr(s,"pref-pages"),false)}
-    for key in ["pref-rules","pref-models","pref-memory","pref-usage","pref-apps"] {button(mut v,t,key,tr(s,key),false)}
-    text(mut v,"space",s.prefs.name,16.0,2,t.ink)
-    for i in 0..s.prefs.spaces.len() {
-        let space=s.prefs.spaces.at(i) ?? .Null
-        if field(space,"id")!=s.space {button(mut v,t,"pref-space-$i",field(space,"name"),false)}
-    }
-    text(mut v,"people",tr(s,"people"),15.0,2,t.ink)
-    if !s.prefs.request.is_empty() {text(mut v,"wait",tr(s,"wait"),14.0,1,t.muted)}
-    if !s.prefs.error.is_empty() {
-        v.text_box("problem",s.prefs.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
-        button(mut v,t,"settings",tr(s,"retry-access"),false)
-    }
-    for i in 0..s.prefs.people.len() {
-        let person=s.prefs.people.at(i) ?? .Null
-        text(mut v,"member-$i",field(person,"name"),14.0,1,t.ink)
-    }
-    notice(mut v,s,t)
-    if s.browser {button(mut v,t,"signout",tr(s,"signout"),false)}
-    v.end(move page)
 }

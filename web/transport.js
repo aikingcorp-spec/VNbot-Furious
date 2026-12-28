@@ -59,6 +59,7 @@ export function transport(reply) {
       if (!closed && epoch === generation) reply(key,data,status)
     }
     try {
+      if (path==="local:appearance") return localStorage.setItem("vnbot-furious.appearance",JSON.stringify(input))
       if (path==='local:pick') return pickFile(file=>upload(file,generation))
       if (path==='local:copy') return await navigator.clipboard.writeText(input)
       if (path==='local:link') {

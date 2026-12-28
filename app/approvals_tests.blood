@@ -1,0 +1,19 @@
+namespace bloodbot
+
+test "approval edits guard the effective Space and refresh after saving" {
+    let s=State {signed:true,space:"a",page:"settings"}
+    s.prefs.section="pref-rules"
+    s.prefs.data=std.json.Value.parse(r#"{"target":{"scope":"account","spaceId":"b"},"mode":"auto","rules":[]}"#)?
+    assert !approval_action(mut s,"pref-mode-ask")
+    assert s.out.is_empty()
+    s.space="b"
+    assert update(mut s,Event {action:"pref-mode-ask",status:0,value:""})
+    assert s.out[0].path=="/rpc/autoReview/set"
+    let args=get(std.json.Value.parse(s.out[0].body)?,"json")
+    assert field(get(args,"expectedTarget"),"spaceId")=="b"
+    assert field(args,"mode")=="ask" && get(args,"awayMode").is_null()
+    assert update(mut s,Event {action:"0/pref-write-1",status:200,value:"{}"})
+    assert s.out[1].path=="/rpc/approvalRules/effective"
+    assert update(mut s,Event {action:"0/pref-read-2",status:403,value:"{}"})
+    assert s.prefs.error==tr(s,"denied")
+}
