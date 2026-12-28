@@ -7,6 +7,30 @@ priv fn failure(s:State,status:u64)->str {
 priv fn tr(s:State,key:str)->str {
     match key {
         "denied" => if s.en {"Ask the Space owner for access."} else {"Bạn liên hệ chủ không gian để được cấp quyền nhé."}
+        "checked" => if s.en {"Yes"} else {"Có"}
+        "unchecked" => if s.en {"No"} else {"Không"}
+        "clear-option" => if s.en {"Clear selection"} else {"Bỏ chọn"}
+        "more-value" => if s.en {"Add value"} else {"Thêm giá trị"}
+        "lib-name" => if s.en {"Title"} else {"Tiêu đề"}
+        "lib-state" => if s.en {"Status"} else {"Trạng thái"}
+        "lib-create" => if s.en {"Create collection"} else {"Tạo bộ sưu tập"}
+        "lib-collection" => if s.en {"Collection name"} else {"Tên bộ sưu tập"}
+        "todo" => if s.en {"To do"} else {"Cần làm"}
+        "done-label" => if s.en {"Done"} else {"Đã xong"}
+        "field-required" => if s.en {"Fill in this field"} else {"Vui lòng điền thông tin"}
+        "date-help" => if s.en {"DD/MM/YYYY"} else {"Ngày/tháng/năm"}
+        "num-help" => if s.en {"Enter a number"} else {"Nhập một số"}
+        "field-name" => if s.en {"Column name"} else {"Tên cột"}
+        "remove-field" => if s.en {"Remove column"} else {"Bỏ cột"}
+        "add-field" => if s.en {"Add column"} else {"Thêm cột"}
+        "kind-text" => if s.en {"Text"} else {"Văn bản"}
+        "kind-number" => if s.en {"Number"} else {"Số"}
+        "kind-date" => if s.en {"Date"} else {"Ngày"}
+        "kind-boolean" => if s.en {"Checkbox"} else {"Hộp kiểm"}
+        "kind-email" => if s.en {"Email"} else {"Email"}
+        "kind-phone" => if s.en {"Phone"} else {"Điện thoại"}
+        "kind-url" => if s.en {"URL"} else {"Đường dẫn"}
+        "kind-multi_select" => if s.en {"Multiple choices"} else {"Nhiều lựa chọn"}
         "lib-title" => if s.en {"Enter a title"} else {"Nhập tiêu đề"}
         "lib-new" => if s.en {"Add record"} else {"Thêm bản ghi"}
         "lib-delete" => if s.en {"Delete this record?"} else {"Xoá bản ghi này?"}

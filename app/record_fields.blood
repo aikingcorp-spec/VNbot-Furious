@@ -1,0 +1,198 @@
+namespace bloodbot
+
+priv struct RecordCell {text:str="", items:Vec<str>=[], dirty:bool=false}
+priv struct RecordForm {
+    active:bool=false, id:str="", cells:Vec<RecordCell>=[], picker:Option<u64>=.None
+}
+
+// Relations and calendar columns live outside the values patch.
+priv fn record_editable(col:std.json.Value)->bool {
+    let id=field(col,"id")
+    if id=="startsAt" || id=="endsAt" || id=="allDay" {return false}
+    let kind=field(col,"type")
+    for supported in ["text","boolean","number","date","select","multi_select","email","url","phone"] {
+        if kind==supported {return true}
+    }
+    false
+}
+
+priv fn record_choices(col:std.json.Value)->bool {
+    let kind=field(col,"type")
+    (kind=="select" || kind=="multi_select") && get(col,"options").len()>0
+}
+
+priv fn record_cell(col:std.json.Value,value:std.json.Value)->RecordCell {
+    let kind=field(col,"type")
+    let cell=RecordCell {}
+    if kind=="boolean" {cell.text=if value.as_bool() ?? false {"true"} else {"false"}}
+    else if kind=="number" && value.is_number() {cell.text=value.encode()}
+    else if kind=="multi_select" {
+        if value.is_str() {cell.items.push(value.as_str() ?? "")}
+        else {
+            for i in 0..value.len() {
+                if (value.at(i) ?? .Null).as_str() is .Some(item) {cell.items.push(item.clone())}
+            }
+        }
+        if cell.items.is_empty() && !record_choices(col) {cell.items.push("")}
+    } else {cell.text=value.as_str() ?? ""}
+    if kind=="date" && cell.text.len()==10 {cell.text="${cell.text[8..10]}/${cell.text[5..7]}/${cell.text[0..4]}"}
+    move cell
+}
+
+priv fn record_labels(col:std.json.Value,cell:RecordCell)->str {
+    let options=get(col,"options")
+    if options.len()==0 {return if field(col,"type")=="multi_select" {std.text.join(cell.items,", ")} else {cell.text.clone()}}
+    let names:Vec<str>=[]
+    for i in 0..options.len() {
+        let option=options.at(i) ?? .Null
+        let id=field(option,"id")
+        if cell.text==id || cell.items.contains(id) {names.push(field(option,"label"))}
+    }
+    std.text.join(names,", ")
+}
+
+priv fn record_input(mut b:Library,key:str,value:str) {
+    if !b.form.active || !b.request.is_empty() {return}
+    let parts=key.split(":")
+    if parts.len()!=3 {return}
+    let i=std.num.parse_u64(parts[1]) ?? {return}
+    let j=std.num.parse_u64(parts[2]) ?? {return}
+    let col=get(b.list,"fields").at(i) ?? {return}
+    if i>=b.form.cells.len() || !record_editable(col) || record_choices(col) || field(col,"type")=="boolean" {return}
+    if field(col,"type")=="multi_select" {
+        if j>=b.form.cells[i].items.len() {return}
+        b.form.cells[i].items[j]=value.clone()
+    } else {b.form.cells[i].text=value.clone()}
+    b.form.cells[i].dirty=true
+}
+
+priv fn record_pick(mut b:Library,key:str,i:u64)->bool {
+    let col=get(b.list,"fields").at(i) ?? {return false}
+    if key=="lib-back" || key=="lib-apply" {b.form.picker=.None;return true}
+    if key=="lib-clear" && !(get(col,"required").as_bool() ?? false) {
+        b.form.cells[i].text=""
+        b.form.cells[i].items.clear()
+        b.form.picker=.None
+    } else {
+        let j=std.num.parse_u64(std.text.strip_prefix(key,"lib-pick:") ?? "") ?? {return false}
+        let option=get(col,"options").at(j) ?? {return false}
+        let id=field(option,"id")
+        if id.is_empty() {return false}
+        if field(col,"type")=="select" {
+            b.form.cells[i].text=id.clone()
+            b.form.picker=.None
+        } else if b.form.cells[i].items.contains(id) {
+            b.form.cells[i].items.retain {item=>item!=id}
+        } else {b.form.cells[i].items.push(id.clone())}
+    }
+    b.form.cells[i].dirty=true
+    true
+}
+
+priv fn record_save(mut s:State)->bool {
+    let columns=get(s.library.list,"fields")
+    for i in 0..columns.len() {
+        let col=columns.at(i) ?? .Null
+        if field(col,"type")=="text" && (get(col,"primary").as_bool() ?? false) && s.library.title!=s.library.form.cells[i].text {
+            s.library.form.cells[i].text=s.library.title.clone()
+            s.library.form.cells[i].dirty=true
+        }
+    }
+    let args="\"collectionId\":${quote(field(s.library.list,"id"))},"
+    let editing= !s.library.form.id.is_empty()
+    if editing {args.push("\"recordId\":${quote(s.library.form.id)},")}
+    args.push("\"values\":{")
+    let links:Vec<str>=[]
+    let first=true
+    for i in 0..columns.len() {
+        let col=columns.at(i) ?? .Null
+        let cell=s.library.form.cells[i]
+        if field(col,"type")=="relation" && cell.dirty {
+            links.push("${quote(field(col,"id"))}:${std.json.encode(cell.items)}")
+        }
+        // A PATCH must not re-submit stale values or retired choices in other fields.
+        if !record_editable(col) || (editing && !cell.dirty) {continue}
+        let name=field(col,"name")
+        let kind=field(col,"type")
+        let value=cell.text.trim()
+        if kind=="date" && value.len()==10 && value.contains("/") {value="${value[6..10]}-${value[3..5]}-${value[0..2]}"}
+        let encoded="null"
+        if kind=="multi_select" {
+            let items:Vec<str>=[]
+            for item in cell.items {
+                let next=item.trim()
+                if !next.is_empty() && !items.contains(next) {items.push(next.clone())}
+            }
+            if !items.is_empty() {encoded=std.json.encode(items)}
+        } else if !value.is_empty() {
+            if kind=="number" {
+                let number=std.num.parse_f64(value) ?? {s.library.error="$name · ${tr(s,"num-help")}";return true}
+                if !std.f64.is_finite(number) {s.library.error="$name · ${tr(s,"num-help")}";return true}
+                encoded=std.json.Value.from_f64(number).encode()
+            } else if kind=="date" {
+                if value.len()!=10 || (try std.time.parse_date(value)) is .Err(_) {s.library.error="$name · ${tr(s,"date-help")}";return true}
+                encoded=quote(value)
+            } else if kind=="boolean" {encoded=value.clone()}
+            else {encoded=quote(cell.text)}
+        }
+        if encoded=="null" {
+            if get(col,"required").as_bool() ?? false {s.library.error="$name · ${tr(s,"field-required")}";return true}
+            if !editing {continue}
+        }
+        if !first {args.push(",")}
+        first=false
+        args.push("${quote(field(col,"id"))}:$encoded")
+    }
+    if first && links.is_empty() && editing {s.library.form=RecordForm {};s.library.error="";return true}
+    args.push("}")
+    if !links.is_empty() {args.push(",\"relations\":{${std.text.join(links,",")}}")}
+    library_rpc(mut s,"saved","records/save",args)
+    true
+}
+priv fn edit_cell(mut s:State,key:str)->bool {
+    let columns=get(s.library.list,"fields")
+    if s.library.form.picker is .Some(i) {
+        let col=columns.at(i) ?? .Null
+        if field(col,"type")=="relation" && key.starts_with("lib-link:") {
+            let j=std.num.parse_u64(std.text.strip_prefix(key,"lib-link:") ?? "") ?? {return false}
+            let row=s.library.related.at(j) ?? {return false}
+            let id=field(row,"id")
+            if s.library.form.cells[i].items.contains(id) {s.library.form.cells[i].items.retain {item=>item!=id}}
+            else {s.library.form.cells[i].items.push(id.clone())}
+            s.library.form.cells[i].dirty=true
+            return true
+        }
+        return record_pick(mut s.library,key,i)
+    }
+    if key=="lib-save" {return record_save(mut s)}
+    let parts=key.split(":")
+    if parts.len()<2 {return false}
+    let i=std.num.parse_u64(parts[1]) ?? {return false}
+    let col=columns.at(i) ?? {return false}
+    if field(col,"type")=="relation" && key.starts_with("lib-options:") {
+        s.library.form.picker=.Some(i)
+        s.library.related=.Null
+        library_rpc(mut s,"related","records/list","\"collectionId\":${quote(field(col,"targetCollectionId"))}")
+        return true
+    }
+    if !record_editable(col) {return false}
+    if parts[0]=="lib-options" && record_choices(col) {
+        s.library.form.picker=.Some(i)
+        return true
+    }
+    if parts[0]=="lib-check" && field(col,"type")=="boolean" {
+        s.library.form.cells[i].text=if s.library.form.cells[i].text=="true" {"false"} else {"true"}
+    } else if field(col,"type")=="multi_select" && !record_choices(col) {
+        if parts[0]=="lib-add" {
+            if s.library.form.cells[i].items.len()>=100 {return false}
+            s.library.form.cells[i].items.push("")
+            return true
+        }
+        if parts[0]!="lib-remove" || parts.len()!=3 {return false}
+        let j=std.num.parse_u64(parts[2]) ?? {return false}
+        let _=s.library.form.cells[i].items.remove(j) ?? {return false}
+    } else {return false}
+    s.library.form.cells[i].dirty=true
+    true
+}
+

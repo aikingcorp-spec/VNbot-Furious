@@ -27,3 +27,21 @@ test "collection title edit only submits the changed field" {
     assert field(get(input,"values"),"subject")=="after"
     assert !s.out[0].body.contains("amount")
 }
+
+test "record editor preserves unrelated cells and sends dates and choices in server format" {
+    let s=State {signed:true,page:"collections"}
+    s.library.list=std.json.Value.parse(r#"{"id":"list","fields":[{"id":"name","primary":true,"type":"text"},{"id":"due","type":"date"},{"id":"stage","type":"select","options":[{"id":"sent","label":"Sent"}]}]}"#)?
+    s.library.item=std.json.Value.parse(r#"{"id":"row","values":{"name":"Sample","due":"2026-01-10"}}"#)?
+    assert update(mut s,Event {action:"lib-edit",status:0,value:""})
+    assert s.library.form.cells[1].text=="10/01/2026"
+    record_input(mut s.library,"lib-line:1:0","12/02/2026")
+    assert update(mut s,Event {action:"lib-options:2",status:0,value:""})
+    assert update(mut s,Event {action:"lib-pick:0",status:0,value:""})
+    assert update(mut s,Event {action:"lib-save",status:0,value:""})
+    let values=get(get(std.json.Value.parse(s.out[0].body)?,"json"),"values")
+    assert field(values,"due")=="2026-02-12"
+    assert field(values,"stage")=="sent"
+    assert get(values,"name").is_null()
+    assert update(mut s,Event {action:s.out[0].key.clone(),status:403,value:""})
+    assert s.library.form.active && !s.library.error.is_empty()
+}
