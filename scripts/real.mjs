@@ -15,7 +15,7 @@ assert.match(process.env.DATABASE_URL||'',/^postgres:\/\/postgres@127\.0\.0\.1:\
 Object.assign(process.env,{NODE_ENV:'test',WAKEUP_DRIVER:'memory',SANDBOX_PROVIDER:'fake',
  AGENT_RUNTIME:'scripted',BETTER_AUTH_SECRET:secret(),ENCRYPTION_KEY:secret(),SCREEN_PROXY_SECRET:secret(),
  BETTER_AUTH_URL:origin,WEB_ORIGIN:origin,API_HOST:'127.0.0.1',API_URL:origin,API_PORT:String(port),
- DATA_DIR:root+'/build/data',SIGNUPS_ENABLED:'true',SIGNUP_ALLOWLIST:'',CI:'1'})
+ DATA_DIR:resolve(process.env.FURIOUS_FIXTURE,'data'),SIGNUPS_ENABLED:'true',SIGNUP_ALLOWLIST:'',CI:'1'})
 const {createApp}=await import(pathToFileURL(kit.resolve('@rakazo/api/app')))
 const handles=await createApp({databaseUrl:process.env.DATABASE_URL,dataDir:process.env.DATA_DIR,apiHost:'127.0.0.1',apiUrl:origin})
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.woff2':'font/woff2'}
@@ -174,8 +174,10 @@ try {
  },resumed.request().postDataJSON().json.botId)
  assert.equal(final,true)
  await shot('resumed')
- const transcript=await page.evaluate(()=>window.lastLines.slice(window.lastLines.lastIndexOf('work for 4 seconds')+1))
- assert.equal(transcript.filter(line=>line==='done.').length,1)
+ const transcript=await page.evaluate(()=>window.lastLines)
+ const start=transcript.lastIndexOf('work for 4 seconds')
+ assert.ok(start>=0)
+ assert.deepEqual(transcript.slice(start+1).filter(line=>line.includes('done.')),['done.'])
  console.log('RESUMED')
  await page.reload()
  await page.getByRole('button',{name:/Helper/}).first().waitFor()
