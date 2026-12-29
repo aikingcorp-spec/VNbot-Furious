@@ -129,3 +129,16 @@ test "a code-only server does not accept password sign-in" {
     assert update(mut s,Event {action:"email-code",status:0,value:""})
     assert s.signing && s.out.len()==1
 }
+
+test "a refused message says so and keeps the draft" {
+    let s=State {signed:true,browser:true,bot:"a",draft:"sample"}
+    let sent=send_request(mut s)
+    assert update(mut s,Event {action:sent.key.clone(),status:400,value:r#"{"reason":"model"}"#})
+    assert s.error==tr(s,"no-model") && s.draft=="sample"
+    assert update(mut s,Event {action:"connect-model",value:"",status:0})
+    let open=take_batch(mut s)
+    assert open.len()==1 && open[0].path=="local:settings"
+    let again=send_request(mut s)
+    assert update(mut s,Event {action:again.key.clone(),status:400,value:"{}"})
+    assert s.error==tr(s,"refused")
+}

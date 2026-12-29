@@ -54,6 +54,11 @@ priv fn control(mut v:ui.View<Msg>,s:State,t:Theme,key:str,solid:bool) {
 priv fn notice(mut v:ui.View<Msg>,s:State,t:Theme) {
     if !s.error.is_empty() {
         v.text_box("error",s.error,.Fill,.Hug,v.style(ui.Style {font:ui.Font.sized(14.0,0),color:.Some(t.ink)}))
+        if s.browser && s.error==tr(s,"no-model") {
+            let box=v.open_col("connect-box",ui.Box {w:.Fixed(148.0)})
+            button(mut v,t,"connect-model",tr(s,"connect-model"),true)
+            v.end(move box)
+        }
     }
 }
 
