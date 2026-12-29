@@ -206,6 +206,9 @@ priv fn tr(s:State,key:str)->str {
         "offline" => if s.en {"Can't connect. Check your network and server."} else {"Không kết nối được. Bạn kiểm tra mạng và máy chủ nhé."}
         "down" => if s.en {"Server unavailable. Check that it is running."} else {"Máy chủ chưa trả lời. Bạn kiểm tra xem máy chủ đã bật chưa nhé."}
         "retry" => if s.en {"Request failed. Please try again."} else {"Chưa thực hiện được. Bạn thử lại nhé."}
+        "no-model" => if s.en {"This bot has no AI yet. Connect one, then send again."} else {"Bot chưa có AI. Bạn kết nối AI rồi gửi lại nhé."}
+        "connect-model" => if s.en {"Connect AI"} else {"Kết nối AI"}
+        "refused" => if s.en {"Message not sent. Check it and try again."} else {"Tin chưa gửi được. Bạn kiểm tra rồi thử lại nhé."}
         "unsure" => if s.en {"Delivery unconfirmed. Retry the same message."} else {"Chưa rõ tin đã gửi chưa. Bạn gửi lại nguyên tin nhé."}
         "unsupported" => if s.en {"No supported sign-in method. Choose another server."} else {"Không có cách đăng nhập phù hợp. Bạn chọn máy chủ khác nhé."}
         "wrong" => if s.en {"Check your email, password or code and try again."} else {"Bạn kiểm tra lại email, mật khẩu hoặc mã rồi thử lại nhé."}

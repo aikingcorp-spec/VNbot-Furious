@@ -27,6 +27,7 @@ priv fn preference_action(mut s:State,key:str,e:Event)->bool {
         s.prefs.copied=false
         if key=="settings" {s.prefs.filter=""}
         s.page="settings"
+        s.error=""
         s.prefs.section=if key=="settings" {""} else {key.clone()}
         s.prefs.data=.Null
         s.panel=""

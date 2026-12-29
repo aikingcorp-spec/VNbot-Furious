@@ -70,7 +70,7 @@ export function transport(reply) {
     }
     try {
       if (path==="local:settings") {
-        const url=new URL("/",location.origin)
+        const url=new URL("/app",location.origin)
         if (input==="models") url.searchParams.set("settings","models")
         else url.searchParams.set("integrations","")
         if (space) url.searchParams.set("space",space)
@@ -99,7 +99,8 @@ export function transport(reply) {
         method:input?'POST':'GET',body:input?JSON.stringify(input):undefined})
       if (!response.ok) {
         if (live && response.status>=500) retry=setTimeout(online,3000)
-        return emit({},response.status)
+        const refused = path==='/rpc/threads/send' && response.status===400 ? await response.json().catch(()=>null) : null
+        return emit(refused?.json?.message==='Connect a model to start a run.' ? {reason:'model'} : {},response.status)
       }
       if (live) return await events(response.body,emit,touch)
       const data = response.status===204 ? {} : await response.json()
